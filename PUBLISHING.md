@@ -19,7 +19,8 @@
    - Repository name：`oneshot-capture`
    - **Private** を選択（中身を入れて確認してから Public に切り替えます）
    - README・.gitignore・License は **追加しない**（空のまま作成）
-2. 作成したらClaudeに「作った」と伝える → Claudeが中身をアップロードし、v1.0.0 のリリース（配布用zip）を作成
+2. 作成したらClaudeに「作った」と伝える → Claudeが中身をアップロード（済）
+   - リリース（Releases）はこの環境から作れないため、手動インストールは「Code → Download ZIP」で案内しています。リリースを作りたい場合は GitHub の Releases → Draft a new release → タグ `v1.0.0` で `oneshot-capture-1.0.0.zip` を添付
 3. GitHub上で中身を確認できたら、Claudeに「公開して」と伝える
    - Settings › General › Danger Zone › **Change visibility → Public**
    - Settings › Pages › Source を **Deploy from a branch**、Branch を **main / docs** にして Save

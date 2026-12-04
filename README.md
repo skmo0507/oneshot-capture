@@ -36,9 +36,9 @@ Chromeの今のタブを、1アクションでスクリーンショット。<br>
 近日公開予定です。
 
 ### 手動インストール（開発者モード）
-1. [Releases](../../releases) から最新の `oneshot-capture-*.zip` をダウンロードして解凍
+1. このページ上部の緑の **Code** ボタン →「Download ZIP」でダウンロードして解凍
 2. Chromeで `chrome://extensions` を開き、右上の「デベロッパーモード」をオン
-3. 「パッケージ化されていない拡張機能を読み込む」→ 解凍したフォルダを選択
+3. 「パッケージ化されていない拡張機能を読み込む」→ 解凍した中の **`extension`** フォルダを選択
 4. パズルアイコンからピン留め
 
 ## 設定
@@ -85,7 +85,7 @@ scripts/     配布用zipの作成スクリプト
 - No editor, no confirmation dialogs — a small badge (✓ / △ / ×) shows the result
 - The toolbar button can be set to show a menu, or to capture instantly
 
-**Install:** Chrome Web Store (coming soon), or download the zip from [Releases](../../releases) and load it at `chrome://extensions` with Developer mode on.
+**Install:** Chrome Web Store (coming soon), or click **Code → Download ZIP**, unzip, and load the **`extension`** folder at `chrome://extensions` with Developer mode on.
 
 **Limitations:** `chrome://` pages and the Chrome Web Store can't be captured. On pages where scripts can't run (e.g. the PDF viewer), "full page" falls back to the visible area and clipboard copy is unavailable. Clipboard copy works on https pages only. Full-page capture scrolls the page itself vertically: sites that scroll inside an inner panel may capture only the visible area, wide pages are cut at the window width, and very long pages are cut at about 32,000 px (including screen scaling).
 
