@@ -1,0 +1,73 @@
+# 公開手順書（Kei用）
+
+所要時間の目安：GitHub 5分 ／ Chromeウェブストア 20〜30分 ＋ 審査待ち ／ Edge 15分 ＋ 審査待ち
+
+---
+
+## 0. 事前準備（済）
+- [x] 拡張機能本体（日本語・英語対応）と動作テスト
+- [x] README・LICENSE（MIT / KT）・プライバシーポリシー
+- [x] 紹介ページ（`docs/`、GitHub Pages用）
+- [x] ストア用画像・説明文・権限の説明（`store/`）
+- [x] 告知文（`store/announcements.md`）
+
+---
+
+## 1. GitHub（スマホでもOK）
+
+1. GitHubアプリかブラウザで **New repository**
+   - Repository name：`oneshot-capture`
+   - **Private** を選択（中身を入れて確認してから Public に切り替えます）
+   - README・.gitignore・License は **追加しない**（空のまま作成）
+2. 作成したらClaudeに「作った」と伝える → Claudeが中身をアップロードし、v1.0.0 のリリース（配布用zip）を作成
+3. GitHub上で中身を確認できたら、Claudeに「公開して」と伝える
+   - Settings › General › Danger Zone › **Change visibility → Public**
+   - Settings › Pages › Source を **Deploy from a branch**、Branch を **main / docs** にして Save
+   - 数分後 https://skmo0507.github.io/oneshot-capture/ が表示されればOK
+
+> プライバシーポリシーのURL（GitHub Pages）は、ストア申請の前に表示できる状態にしておく必要があります。
+
+---
+
+## 2. Chromeウェブストア
+
+1. https://chrome.google.com/webstore/devconsole を開き、Googleアカウントでログイン
+2. 開発者登録：規約に同意 → **登録料 5ドル（1回だけ）** を支払う
+3. アカウント設定
+   - 公開者名：**KT**
+   - メールアドレス：確認メールが届くので認証
+   - 「取引業者（トレーダー）」の申告：無料・個人の趣味公開なら **非取引業者** でOK（会社の事業として出す場合は取引業者）
+4. **新しいアイテム** → `oneshot-capture-1.0.0.zip` をアップロード
+   - アップロード時に自動のインストールテストが走ります。エラーが出たらClaudeに画面を見せてください
+5. **ストアの掲載情報** タブ
+   - 説明文・カテゴリ・画像：`store/listing.md` の通りにコピペ
+   - 言語を追加して英語版の説明と `en-*.png` も登録
+6. **プライバシーへの取り組み** タブ
+   - 単一用途・各権限の理由・データ使用：`store/listing.md` の「プライバシー」をそのままコピペ
+7. **配布** タブ：公開、すべての地域、無料
+8. **審査のため送信**
+   - 「審査後に自動で公開」にチェックしておくと、通った瞬間に公開されます
+   - 審査は数時間〜数日。新しい開発者・新しい拡張機能は長めになることがあります
+
+公開されたら、ストアのURLをClaudeに伝えてください → README・紹介ページの「Chromeに追加」ボタンをストアのリンクに差し替えます。
+
+---
+
+## 3. Edgeアドオン（任意・無料）
+
+1. https://partner.microsoft.com/dashboard/microsoftedge/ にMicrosoftアカウントでログイン → 開発者登録（無料）
+2. **Create new extension** → 同じzipをアップロード
+3. 掲載情報は `store/listing.md` と同じ。ロゴは `store/edge-logo-300.png`
+4. 提出
+
+---
+
+## 4. 告知
+`store/announcements.md` の `{STORE_URL}` をストアのURLに置き換えて、オプチャ → 公式LINE → Instagram の順に。
+
+---
+
+## アップデートの出し方（今後）
+1. Claudeに修正を依頼 → `extension/manifest.json` の `version` を上げる（例：1.0.1）
+2. `./scripts/build.sh` で zip を作成
+3. GitHubにリリースを作成、Chromeウェブストアの「パッケージ」から新しいzipをアップロードして審査に送信

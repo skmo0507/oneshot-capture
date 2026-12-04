@@ -1,0 +1,80 @@
+{
+  "extName": {
+    "message": "タブスナップ – ワンアクションでスクショ"
+  },
+  "extShortName": {
+    "message": "タブスナップ"
+  },
+  "extDesc": {
+    "message": "今のタブを1アクションで撮影。表示範囲・ページ全体に対応し、クリップボードとPNGに同時保存。完全ローカル・広告なし・無料。"
+  },
+  "actionTitle": {
+    "message": "タブスナップ：撮影"
+  },
+  "cmdVisible": {
+    "message": "表示範囲を撮影"
+  },
+  "cmdFull": {
+    "message": "ページ全体を撮影"
+  },
+  "menuVisible": {
+    "message": "スクショ：表示範囲"
+  },
+  "menuFull": {
+    "message": "スクショ：ページ全体"
+  },
+  "popupVisible": {
+    "message": "表示範囲"
+  },
+  "popupFull": {
+    "message": "ページ全体"
+  },
+  "popupSettings": {
+    "message": "設定"
+  },
+  "fullSuffix": {
+    "message": "全体"
+  },
+  "optTitle": {
+    "message": "タブスナップ 設定"
+  },
+  "optButton": {
+    "message": "ツールバーのボタンを押したとき"
+  },
+  "optMenu": {
+    "message": "メニューで選ぶ（表示範囲／ページ全体）"
+  },
+  "optVisible": {
+    "message": "すぐ表示範囲を撮影"
+  },
+  "optFull": {
+    "message": "すぐページ全体を撮影"
+  },
+  "optSave": {
+    "message": "保存先"
+  },
+  "optClipboard": {
+    "message": "クリップボードにコピー"
+  },
+  "optFile": {
+    "message": "PNGファイルとして保存"
+  },
+  "optFolder": {
+    "message": "保存フォルダ（ダウンロードフォルダ内）"
+  },
+  "optFolderNote": {
+    "message": "空欄にするとダウンロードフォルダ直下に保存します。"
+  },
+  "optShortcut": {
+    "message": "ショートカット"
+  },
+  "optShortcutNote": {
+    "message": "初期値：表示範囲 Alt+Shift+S ／ ページ全体 Alt+Shift+F。変更は chrome://extensions/shortcuts から。"
+  },
+  "optPrivacy": {
+    "message": "撮影した画像は外部に送信されません。すべてお使いのブラウザ内で処理されます。"
+  },
+  "optSaved": {
+    "message": "保存しました"
+  }
+}

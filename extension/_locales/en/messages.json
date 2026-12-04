@@ -1,0 +1,80 @@
+{
+  "extName": {
+    "message": "OneShot Capture – Screenshot to Clipboard & PNG"
+  },
+  "extShortName": {
+    "message": "OneShot Capture"
+  },
+  "extDesc": {
+    "message": "Capture the current tab in one action — visible area or full page. Saves to clipboard and PNG at once. 100% local, no ads, free."
+  },
+  "actionTitle": {
+    "message": "OneShot Capture: take screenshot"
+  },
+  "cmdVisible": {
+    "message": "Capture visible area"
+  },
+  "cmdFull": {
+    "message": "Capture full page"
+  },
+  "menuVisible": {
+    "message": "Screenshot: visible area"
+  },
+  "menuFull": {
+    "message": "Screenshot: full page"
+  },
+  "popupVisible": {
+    "message": "Visible area"
+  },
+  "popupFull": {
+    "message": "Full page"
+  },
+  "popupSettings": {
+    "message": "Settings"
+  },
+  "fullSuffix": {
+    "message": "full"
+  },
+  "optTitle": {
+    "message": "OneShot Capture Settings"
+  },
+  "optButton": {
+    "message": "When the toolbar button is clicked"
+  },
+  "optMenu": {
+    "message": "Show a menu (visible area / full page)"
+  },
+  "optVisible": {
+    "message": "Capture visible area immediately"
+  },
+  "optFull": {
+    "message": "Capture full page immediately"
+  },
+  "optSave": {
+    "message": "Save to"
+  },
+  "optClipboard": {
+    "message": "Copy to clipboard"
+  },
+  "optFile": {
+    "message": "Save as PNG file"
+  },
+  "optFolder": {
+    "message": "Folder (inside your Downloads folder)"
+  },
+  "optFolderNote": {
+    "message": "Leave empty to save directly into Downloads."
+  },
+  "optShortcut": {
+    "message": "Keyboard shortcuts"
+  },
+  "optShortcutNote": {
+    "message": "Defaults: visible area Alt+Shift+S / full page Alt+Shift+F. Change them at chrome://extensions/shortcuts."
+  },
+  "optPrivacy": {
+    "message": "Screenshots never leave your computer. Everything is processed inside your browser."
+  },
+  "optSaved": {
+    "message": "Saved"
+  }
+}

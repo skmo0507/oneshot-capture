@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>タブスナップ / OneShot Capture — Chromeのタブを1アクションでスクショ</title>
+<meta name="description" content="Chromeの今のタブを1アクションで撮影。表示範囲・ページ全体に対応し、クリップボードとPNGに同時保存。完全ローカル・広告なし・無料。">
+<meta property="og:title" content="タブスナップ / OneShot Capture">
+<meta property="og:description" content="Chromeのタブを1アクションでスクショ。クリップボードとPNGに同時保存。完全ローカル・無料。">
+<meta property="og:image" content="https://skmo0507.github.io/oneshot-capture/og.png">
+<meta property="og:site_name" content="タブスナップ">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icon.png">
+<style>
+  :root { --o: #f2662f; --ink: #1d1d1f; --mute: #6b6b70; --bg: #fffaf6; --line: #f0e3da; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif; color: var(--ink); background: var(--bg); line-height: 1.7; }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 0 20px; }
+  nav { display: flex; justify-content: flex-end; padding: 16px 0; gap: 8px; }
+  nav button { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 4px 12px; cursor: pointer; font-size: 13px; }
+  nav button[aria-pressed=true] { background: var(--ink); color: #fff; border-color: var(--ink); }
+  header { text-align: center; padding: 24px 0 40px; }
+  header img { width: 96px; height: 96px; }
+  h1 { font-size: clamp(28px, 5vw, 40px); margin: 12px 0 8px; letter-spacing: .01em; }
+  .lead { font-size: 18px; color: var(--mute); margin: 0 auto 28px; max-width: 34em; }
+  .cta { display: inline-block; background: var(--o); color: #fff; text-decoration: none; padding: 14px 28px; border-radius: 12px; font-weight: 700; }
+  .cta.sub { background: #fff; color: var(--ink); border: 1px solid var(--line); margin-left: 8px; font-weight: 600; }
+  .badges { margin-top: 18px; color: var(--mute); font-size: 14px; }
+  .badges span { display: inline-block; margin: 0 8px; }
+  section { padding: 36px 0; border-top: 1px solid var(--line); }
+  h2 { font-size: 22px; margin: 0 0 18px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 18px; }
+  .card b { display: block; margin-bottom: 4px; }
+  table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 14px; overflow: hidden; border: 1px solid var(--line); }
+  th, td { padding: 12px 14px; text-align: left; border-bottom: 1px solid var(--line); font-size: 15px; }
+  th { background: #fff3ec; font-weight: 600; }
+  kbd { background: #f4f4f5; border: 1px solid #ddd; border-bottom-width: 2px; border-radius: 6px; padding: 1px 6px; font-family: inherit; font-size: 13px; }
+  ol li { margin: 4px 0; }
+  .note { color: var(--mute); font-size: 14px; }
+  footer { padding: 32px 0 48px; color: var(--mute); font-size: 13px; text-align: center; border-top: 1px solid var(--line); }
+  footer a { color: inherit; }
+  [lang-en] { display: none; }
+  body.en [lang-ja] { display: none; }
+  body.en [lang-en] { display: revert; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav>
+    <button id="btn-ja" aria-pressed="true">日本語</button>
+    <button id="btn-en" aria-pressed="false">English</button>
+  </nav>
+
+  <header>
+    <img src="icon.png" alt="">
+    <h1 lang-ja>タブスナップ</h1>
+    <h1 lang-en>OneShot Capture</h1>
+    <p class="lead" lang-ja>Chromeの今のタブを、<b>1アクション</b>でスクリーンショット。<br>クリップボードとPNGファイルに同時保存します。</p>
+    <p class="lead" lang-en>Screenshot the current Chrome tab in <b>one action</b>.<br>Saved to your clipboard and a PNG file at the same time.</p>
+    <a class="cta" id="store-link" href="#install">
+      <span lang-ja>インストール方法</span><span lang-en>How to install</span>
+    </a>
+    <a class="cta sub" href="https://github.com/skmo0507/oneshot-capture">GitHub</a>
+    <div class="badges">
+      <span lang-ja>🔒 完全ローカル</span><span lang-en>🔒 100% local</span>
+      <span lang-ja>🚫 広告なし</span><span lang-en>🚫 No ads</span>
+      <span lang-ja>💸 無料</span><span lang-en>💸 Free</span>
+      <span lang-ja>📖 オープンソース</span><span lang-en>📖 Open source</span>
+    </div>
+  </header>
+
+  <section>
+    <h2 lang-ja>撮り方は3通り、どれも1アクション</h2>
+    <h2 lang-en>Three ways, each one action</h2>
+    <table>
+      <tr><th></th><th lang-ja>表示範囲</th><th lang-en>Visible area</th><th lang-ja>ページ全体</th><th lang-en>Full page</th></tr>
+      <tr><td lang-ja>ツールバーのボタン</td><td lang-en>Toolbar button</td>
+          <td lang-ja>メニューで選択（<kbd>1</kbd>）</td><td lang-en>Pick from menu (<kbd>1</kbd>)</td>
+          <td lang-ja>メニューで選択（<kbd>2</kbd>）</td><td lang-en>Pick from menu (<kbd>2</kbd>)</td></tr>
+      <tr><td lang-ja>右クリック</td><td lang-en>Right-click</td>
+          <td lang-ja>スクショ：表示範囲</td><td lang-en>Screenshot: visible area</td>
+          <td lang-ja>スクショ：ページ全体</td><td lang-en>Screenshot: full page</td></tr>
+      <tr><td lang-ja>ショートカット</td><td lang-en>Shortcut</td>
+          <td><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd></td>
+          <td><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd></td></tr>
+    </table>
+    <p class="note" lang-ja>Macは Option+Shift+S / F。キーは chrome://extensions/shortcuts で変更できます。</p>
+    <p class="note" lang-en>On Mac: Option+Shift+S / F. Change keys at chrome://extensions/shortcuts.</p>
+  </section>
+
+  <section>
+    <h2 lang-ja>特長</h2>
+    <h2 lang-en>Features</h2>
+    <div class="grid">
+      <div class="card" lang-ja><b>📋 クリップボード＋PNG</b>撮ったらすぐ貼り付けられて、ファイルも残ります。</div>
+      <div class="card" lang-en><b>📋 Clipboard + PNG</b>Paste right away — and keep the file too.</div>
+      <div class="card" lang-ja><b>🏷️ 自動ファイル名</b>「サイト名_日時.png」で保存。もう「ダウンロード (12).png」に悩みません。</div>
+      <div class="card" lang-en><b>🏷️ Smart file names</b>Saved as “SiteName_date-time.png”. No more “download (12).png”.</div>
+      <div class="card" lang-ja><b>⚡ 確認画面なし</b>編集画面もダイアログも出ません。撮ったら終わり。</div>
+      <div class="card" lang-en><b>⚡ No dialogs</b>No editor, no confirmation. Capture and you’re done.</div>
+      <div class="card" lang-ja><b>📜 ページ全体も</b>縦長のページも自動でスクロールして1枚に。固定ヘッダーの重複も防ぎます。</div>
+      <div class="card" lang-en><b>📜 Full page too</b>Scrolls and stitches long pages into one image, without repeating sticky headers.</div>
+      <div class="card" lang-ja><b>🔒 完全ローカル</b>画像はあなたのパソコンから出ません。通信・解析・広告は一切なし。</div>
+      <div class="card" lang-en><b>🔒 Fully local</b>Images never leave your computer. No network, analytics, or ads.</div>
+      <div class="card" lang-ja><b>⚙️ 好みに合わせて</b>ボタンの動作、保存先、フォルダ名を設定で変更できます。</div>
+      <div class="card" lang-en><b>⚙️ Your way</b>Change the button behavior, save targets and folder name in settings.</div>
+    </div>
+  </section>
+
+  <section id="install">
+    <h2 lang-ja>インストール</h2>
+    <h2 lang-en>Install</h2>
+    <p lang-ja>Chromeウェブストアで公開準備中です。今すぐ使いたい方は手動でインストールできます。</p>
+    <p lang-en>Coming soon to the Chrome Web Store. You can install it manually in the meantime.</p>
+    <ol lang-ja>
+      <li><a href="https://github.com/skmo0507/oneshot-capture/releases">Releases</a> から zip をダウンロードして解凍</li>
+      <li>Chromeで <code>chrome://extensions</code> を開き「デベロッパーモード」をオン</li>
+      <li>「パッケージ化されていない拡張機能を読み込む」で解凍したフォルダを選択</li>
+    </ol>
+    <ol lang-en>
+      <li>Download the zip from <a href="https://github.com/skmo0507/oneshot-capture/releases">Releases</a> and unzip it</li>
+      <li>Open <code>chrome://extensions</code> and turn on Developer mode</li>
+      <li>Click “Load unpacked” and choose the unzipped folder</li>
+    </ol>
+    <p class="note" lang-ja>※ chrome:// のページとChromeウェブストアはChromeの仕様で撮影できません。PDFビューアなどでは表示範囲のみの保存になります。クリップボードへのコピーは https のページのみです。ページ全体の撮影は縦方向のみで、内側の枠だけがスクロールするサイトでは表示範囲だけになることがあります。とても長いページは高さ約32,000pxで打ち切ります。</p>
+    <p class="note" lang-en>Note: chrome:// pages and the Chrome Web Store can’t be captured; on the PDF viewer only the visible area is saved. Clipboard copy works on https pages only. Full-page capture is vertical only, may capture just the visible area on sites that scroll inside an inner panel, and stops at about 32,000 px.</p>
+  </section>
+
+  <footer>
+    © 2026 KT ・ <a href="privacy.html"><span lang-ja>プライバシーポリシー</span><span lang-en>Privacy Policy</span></a>
+    ・ <a href="https://github.com/skmo0507/oneshot-capture">GitHub</a>
+    ・ <a href="https://github.com/skmo0507/oneshot-capture/issues"><span lang-ja>お問い合わせ</span><span lang-en>Contact</span></a>
+  </footer>
+</div>
+<script>
+  function setLang(en) {
+    document.body.classList.toggle("en", en);
+    document.documentElement.lang = en ? "en" : "ja";
+    document.getElementById("btn-en").setAttribute("aria-pressed", en);
+    document.getElementById("btn-ja").setAttribute("aria-pressed", !en);
+  }
+  document.getElementById("btn-en").onclick = () => setLang(true);
+  document.getElementById("btn-ja").onclick = () => setLang(false);
+  const q = new URLSearchParams(location.search).get("lang");
+  setLang(q ? q === "en" : !(navigator.language || "ja").toLowerCase().startsWith("ja"));
+</script>
+</body>
+</html>

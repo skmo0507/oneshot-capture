@@ -1,1 +1,92 @@
-# oneshot-capture
+<p align="center"><img src="docs/icon.png" width="96" alt=""></p>
+
+<h1 align="center">タブスナップ / OneShot Capture</h1>
+
+<p align="center">
+Chromeの今のタブを、1アクションでスクリーンショット。<br>
+表示範囲もページ全体も、クリップボードとPNGファイルに同時保存。<br>
+<b>完全ローカル処理・外部送信なし・広告なし・無料</b>
+</p>
+
+<p align="center">
+<a href="#インストール">インストール</a> ・ <a href="#english">English</a> ・ <a href="PRIVACY.md">プライバシーポリシー</a>
+</p>
+
+---
+
+## できること
+
+| 操作 | 表示範囲 | ページ全体 |
+|---|---|---|
+| ツールバーのボタン | メニューで選択（キー `1`） | メニューで選択（キー `2`） |
+| 右クリック | スクショ：表示範囲 | スクショ：ページ全体 |
+| ショートカット | `Alt` + `Shift` + `S` | `Alt` + `Shift` + `F` |
+
+（Macは `Option` + `Shift` + `S` / `F`。他の拡張機能とキーが重なると自動では割り当てられないので、その場合は `chrome://extensions/shortcuts` で設定してください）
+
+- **クリップボードとPNGに同時保存**：撮ったらすぐLINE・Slack・資料に貼り付けられて、ファイルも残る
+- **自動ファイル名**：`ダウンロード/TabSnap/サイト名_2026-12-04_134700.png`（ページ全体は `_全体` 付き）
+- **確認画面なし**：編集画面もダイアログも出ません。結果はアイコンの小さなマーク（✓ / △ / ×）でわかります
+- **完全ローカル**：画像はあなたのパソコンから出ません。通信・解析・広告は一切なし
+- **ボタンの動作は設定で変更可**：メニューで選ぶ／押したら即・表示範囲／押したら即・ページ全体
+
+## インストール
+
+### Chrome ウェブストア（おすすめ）
+近日公開予定です。
+
+### 手動インストール（開発者モード）
+1. [Releases](../../releases) から最新の `oneshot-capture-*.zip` をダウンロードして解凍
+2. Chromeで `chrome://extensions` を開き、右上の「デベロッパーモード」をオン
+3. 「パッケージ化されていない拡張機能を読み込む」→ 解凍したフォルダを選択
+4. パズルアイコンからピン留め
+
+## 設定
+拡張機能のアイコンを右クリック →「オプション」。
+ショートカットの変更は `chrome://extensions/shortcuts` から。
+
+## できないこと
+- `chrome://` のページとChromeウェブストアは、Chromeの仕様で撮影できません
+- PDFビューアなどスクリプトを動かせないページでは、ページ全体を選んでも表示範囲だけを保存します（クリップボードへのコピーもできません）
+- クリップボードへのコピーは https のページ（と localhost）のみ。http のページではPNG保存だけになります
+- ページ全体の撮影は「ページそのもの」を縦にスクロールして結合します。地図やチャットのように内側の枠だけがスクロールするサイトでは表示範囲だけになることがあり、横に長いページは画面の幅で切れます
+- 極端に長いページは高さ約32,000px（画面倍率込み）で打ち切ります
+- アドレスバーに入力中にショートカットを押すと、クリップボードへのコピーができないことがあります（PNG保存はされます）
+
+## 開発
+```
+extension/   拡張機能本体（このフォルダをそのまま読み込めます）
+docs/        紹介ページ・プライバシーポリシー（GitHub Pages）
+store/       ストア掲載用の説明文・画像
+scripts/     配布用zipの作成スクリプト
+```
+配布用zipの作成：`./scripts/build.sh`
+
+不具合・要望は [Issues](../../issues) へどうぞ。
+
+## ライセンス
+[MIT](LICENSE) © 2026 KT
+
+---
+
+## English
+
+**OneShot Capture** takes a screenshot of the current Chrome tab in one action — visible area or full page — and saves it to your **clipboard and a PNG file at the same time**. 100% local, no data sent anywhere, no ads, free.
+
+| Action | Visible area | Full page |
+|---|---|---|
+| Toolbar button | Pick from menu (key `1`) | Pick from menu (key `2`) |
+| Right-click | Screenshot: visible area | Screenshot: full page |
+| Shortcut | `Alt` + `Shift` + `S` | `Alt` + `Shift` + `F` |
+
+(On Mac: `Option` + `Shift` + `S` / `F`. If a shortcut clashes with another extension, Chrome leaves it unassigned — set it at `chrome://extensions/shortcuts`.)
+
+- Automatic file names: `Downloads/TabSnap/SiteName_2026-12-04_134700.png` (`_full` for full-page)
+- No editor, no confirmation dialogs — a small badge (✓ / △ / ×) shows the result
+- The toolbar button can be set to show a menu, or to capture instantly
+
+**Install:** Chrome Web Store (coming soon), or download the zip from [Releases](../../releases) and load it at `chrome://extensions` with Developer mode on.
+
+**Limitations:** `chrome://` pages and the Chrome Web Store can't be captured. On pages where scripts can't run (e.g. the PDF viewer), "full page" falls back to the visible area and clipboard copy is unavailable. Clipboard copy works on https pages only. Full-page capture scrolls the page itself vertically: sites that scroll inside an inner panel may capture only the visible area, wide pages are cut at the window width, and very long pages are cut at about 32,000 px (including screen scaling).
+
+[Privacy Policy](PRIVACY.md) · [MIT License](LICENSE) © 2026 KT

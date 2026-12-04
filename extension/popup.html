@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  body { margin: 0; padding: 8px; width: 200px; font-family: system-ui, sans-serif; }
+  button { display: flex; align-items: center; gap: 8px; width: 100%; margin: 4px 0; padding: 10px;
+           border: 1px solid #ddd; border-radius: 8px; background: #fff; font-size: 14px; cursor: pointer; text-align: left; }
+  button:hover, button:focus { background: #fff1ea; border-color: #ff6f3c; outline: none; }
+  kbd { margin-left: auto; font-size: 11px; color: #888; font-family: inherit; }
+  a { display: block; text-align: right; font-size: 11px; color: #888; margin-top: 4px; }
+</style>
+</head>
+<body>
+  <button id="visible" autofocus>📷 <span data-i18n="popupVisible"></span> <kbd>1</kbd></button>
+  <button id="full">📜 <span data-i18n="popupFull"></span> <kbd>2</kbd></button>
+  <a href="#" id="opts" data-i18n="popupSettings"></a>
+  <script src="i18n.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>
