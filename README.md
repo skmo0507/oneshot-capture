@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/icon.png" width="96" alt=""></p>
+<p align="center"><img src="icon.png" width="96" alt=""></p>
 
 <h1 align="center">タブスナップ / OneShot Capture</h1>
 
@@ -56,7 +56,7 @@ Chromeの今のタブを、1アクションでスクリーンショット。<br>
 ## 開発
 ```
 extension/   拡張機能本体（このフォルダをそのまま読み込めます）
-docs/        紹介ページ・プライバシーポリシー（GitHub Pages）
+index.html / privacy.html   紹介ページ・プライバシーポリシー（GitHub Pages、ルートから公開）
 store/       ストア掲載用の説明文・画像
 scripts/     配布用zipの作成スクリプト
 ```

@@ -23,7 +23,7 @@
    - リリース（Releases）はこの環境から作れないため、手動インストールは「Code → Download ZIP」で案内しています。リリースを作りたい場合は GitHub の Releases → Draft a new release → タグ `v1.0.0` で `oneshot-capture-1.0.0.zip` を添付
 3. GitHub上で中身を確認できたら、Claudeに「公開して」と伝える
    - Settings › General › Danger Zone › **Change visibility → Public**
-   - Settings › Pages › Source を **Deploy from a branch**、Branch を **main / docs** にして Save
+   - Settings › Pages › Source を **Deploy from a branch**、Branch を **main / (root)** にして Save
    - 数分後 https://skmo0507.github.io/oneshot-capture/ が表示されればOK
 
 > プライバシーポリシーのURL（GitHub Pages）は、ストア申請の前に表示できる状態にしておく必要があります。
