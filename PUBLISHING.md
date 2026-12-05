@@ -7,7 +7,7 @@
 ## 0. 事前準備（済）
 - [x] 拡張機能本体（日本語・英語対応）と動作テスト
 - [x] README・LICENSE（MIT / KT）・プライバシーポリシー
-- [x] 紹介ページ（`docs/`、GitHub Pages用）
+- [x] 紹介ページ（`index.html` / `privacy.html`、GitHub Pages用・ルートから公開）
 - [x] ストア用画像・説明文・権限の説明（`store/`）
 - [x] 告知文（`store/announcements.md`）
 
