@@ -76,5 +76,38 @@
   },
   "optSaved": {
     "message": "保存しました"
+  },
+  "optSaveWhere": {
+    "message": "保存する場所"
+  },
+  "optModeDownloads": {
+    "message": "ダウンロードフォルダの中"
+  },
+  "optModeFolder": {
+    "message": "好きなフォルダ（デスクトップなど）"
+  },
+  "optPickFolder": {
+    "message": "フォルダを選ぶ…"
+  },
+  "optNoFolder": {
+    "message": "まだ選ばれていません"
+  },
+  "optSelected": {
+    "message": "選択中："
+  },
+  "optRegrant": {
+    "message": "書き込みを許可する"
+  },
+  "optNeedsGrant": {
+    "message": "Chromeの再起動などで書き込み許可が切れています。ボタンを押して許可してください。（ツールバーのメニューから撮影したときも自動で確認します）"
+  },
+  "optGranted": {
+    "message": "書き込みできます"
+  },
+  "optFolderPickError": {
+    "message": "このフォルダは選べません。別のフォルダを選んでください。"
+  },
+  "optFolderNote2": {
+    "message": "許可が切れている状態で右クリックやショートカットで撮影したときは、ダウンロードフォルダの「TabSnap」に保存し、アイコンに△を表示します。"
   }
 }

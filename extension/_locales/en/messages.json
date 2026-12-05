@@ -76,5 +76,38 @@
   },
   "optSaved": {
     "message": "Saved"
+  },
+  "optSaveWhere": {
+    "message": "Where to save"
+  },
+  "optModeDownloads": {
+    "message": "Inside the Downloads folder"
+  },
+  "optModeFolder": {
+    "message": "Any folder (e.g. Desktop)"
+  },
+  "optPickFolder": {
+    "message": "Choose folder…"
+  },
+  "optNoFolder": {
+    "message": "No folder chosen yet"
+  },
+  "optSelected": {
+    "message": "Selected: "
+  },
+  "optRegrant": {
+    "message": "Allow writing"
+  },
+  "optNeedsGrant": {
+    "message": "Write access expired (e.g. after restarting Chrome). Click the button to allow it again. (It is also checked automatically when you capture from the toolbar menu.)"
+  },
+  "optGranted": {
+    "message": "Ready to save"
+  },
+  "optFolderPickError": {
+    "message": "This folder can't be used. Please choose another one."
+  },
+  "optFolderNote2": {
+    "message": "If access has expired and you capture via right-click or a shortcut, the image is saved to “TabSnap” in Downloads and the icon shows △."
   }
 }

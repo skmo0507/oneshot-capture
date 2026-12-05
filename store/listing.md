@@ -47,7 +47,8 @@ Chromeの今のタブを、1アクションでスクリーンショット。
 ・自動ファイル名：「サイト名_日時.png」で保存。「ダウンロード (12).png」問題とお別れ
 ・確認画面なし：編集画面もダイアログも出ません。結果はアイコンの小さなマークでわかります
 ・ページ全体もOK：自動でスクロールして1枚に。固定ヘッダーの重複も防ぎます
-・カスタマイズ：ボタンの動作（メニュー／即撮影）、保存先、フォルダ名、ショートカットを変更可能
+・保存先は自由：デスクトップなど、PCの好きなフォルダを選んで直接保存
+・カスタマイズ：ボタンの動作（メニュー／即撮影）、保存先のオン・オフ、ショートカットを変更可能
 
 ■ 完全ローカル・広告なし・無料
 撮影した画像は、あなたのパソコンから外に出ません。
@@ -80,7 +81,8 @@ Screenshot the current Chrome tab in one action — saved to your clipboard and 
 • Smart file names: "SiteName_date-time.png" — no more "download (12).png"
 • No dialogs: no editor, no confirmation. A small badge shows the result
 • Full page: scrolls and stitches long pages into one image without repeating sticky headers
-• Customizable: toolbar button behavior (menu / instant), save targets, folder name, shortcuts
+• Save anywhere: pick any folder on your PC (e.g. Desktop) and save directly to it
+• Customizable: toolbar button behavior (menu / instant), clipboard/file on/off, shortcuts
 
 ■ 100% local, no ads, free
 Your screenshots never leave your computer.
@@ -115,7 +117,8 @@ en: Take a screenshot of the current tab (visible area or full page) and save it
 | downloads | Saves the screenshot as a PNG file in the user's Downloads folder with a descriptive file name (site name + date/time). While (and only while) a screenshot is being saved, an onDeterminingFilename listener re-applies that file name to the extension's own download so it is not replaced with a generic name; any other download passes through unchanged and nothing about it is stored or sent. The listener is removed as soon as the save finishes. |
 | downloads.ui | Temporarily hides the download bubble while a screenshot is being saved, so capturing does not show a dialog every time. It is re-enabled as soon as the save finishes. |
 | contextMenus | Adds "Screenshot: visible area" and "Screenshot: full page" to the right-click menu. |
-| storage | Stores the user's settings (toolbar button behavior, folder name, clipboard/file on/off). |
+| storage | Stores the user's settings (toolbar button behavior, save location, folder name, clipboard/file on/off). |
+| （権限不要）File System Access | If the user picks a save folder with the folder picker, its handle is kept locally in IndexedDB and used only to write screenshots there. No manifest permission is required. |
 | ホスト権限 | なし（使用していません） |
 | リモートコード | No, I am not using remote code.（使用していない） |
 

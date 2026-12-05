@@ -6,13 +6,14 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #e5e5e5;padding
 h1{font-size:26px}h2{margin-top:40px;border-top:1px solid #eee;padding-top:24px}a{color:#d4541f}</style></head>
 <body><p><a href="./">← タブスナップ / OneShot Capture</a></p>
 <h1>プライバシーポリシー / Privacy Policy</h1>
-<p>最終更新日 / Last updated: 2026-12-04</p>
+<p>最終更新日 / Last updated: 2026-12-05</p>
 <h2>日本語</h2>
 <p>「タブスナップ（OneShot Capture）」（以下「本拡張機能」）は、個人情報やその他のユーザーデータを<strong>一切収集・送信しません</strong>。</p>
 <ul>
 <li>撮影した画像は、お使いのコンピューター上でのみ処理され、ダウンロードフォルダへの保存とクリップボードへのコピーにだけ使われます。</li>
 <li>本拡張機能は外部のサーバーと通信しません。アクセス解析、広告、トラッキングは含まれていません。</li>
-<li>保存される設定（ボタンの動作、保存フォルダ名、保存先のオン・オフ）は、Chromeの拡張機能用ストレージに保存されます。Chromeの同期を有効にしている場合は、Google アカウントを通じてお使いの他のパソコンと同期されることがあります。開発者がこの設定を見ることはできません。</li>
+<li>「好きなフォルダ」を保存先に選んだ場合、そのフォルダへの書き込み権限（フォルダの参照情報）はお使いのブラウザ内（IndexedDB）にだけ保存され、外部には送信されません。本拡張機能が読み書きするのは、選ばれたフォルダへの画像の保存と、同じ名前のファイルがあるかの確認だけです。</li>
+<li>保存される設定（ボタンの動作、保存先、保存フォルダ名、保存先のオン・オフ）は、Chromeの拡張機能用ストレージに保存されます。Chromeの同期を有効にしている場合は、Google アカウントを通じてお使いの他のパソコンと同期されることがあります。開発者がこの設定を見ることはできません。</li>
 <li>ページの名前（<code>og:site_name</code>）とアドレスは、ファイル名を付けるためにその場で読み取るだけで、記録・送信はしません。</li>
 </ul>
 <h3>権限の使い道</h3>
@@ -57,7 +58,8 @@ h1{font-size:26px}h2{margin-top:40px;border-top:1px solid #eee;padding-top:24px}
 <ul>
 <li>Screenshots are processed only on your computer and are used solely to save a file to your Downloads folder and to copy the image to your clipboard.</li>
 <li>The extension never communicates with any external server. It contains no analytics, ads, or tracking.</li>
-<li>Your settings (button behavior, folder name, save targets) are stored in Chrome's extension storage. If Chrome Sync is on, they may sync across your own devices through your Google account. The developer cannot see them.</li>
+<li>If you choose "Any folder" as the save location, the access handle for that folder is kept only in your browser (IndexedDB) and is never sent anywhere. The extension only writes images to that folder and checks whether a file with the same name already exists.</li>
+<li>Your settings (button behavior, save location, folder name, save targets) are stored in Chrome's extension storage. If Chrome Sync is on, they may sync across your own devices through your Google account. The developer cannot see them.</li>
 <li>The page's site name (<code>og:site_name</code>) and address are read only at capture time to build the file name, and are never stored or sent anywhere.</li>
 </ul>
 <h3>How permissions are used</h3>

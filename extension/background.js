@@ -4,7 +4,9 @@
 // - ファイル名：サイト名_日時(_全体).png
 // - 処理はすべてブラウザ内で完結。外部への通信は一切ありません。
 
-const DEFAULTS = { buttonMode: "menu", folder: "TabSnap", clipboard: true, file: true };
+importScripts("folder.js");
+
+const DEFAULTS = { buttonMode: "menu", saveMode: "downloads", folder: "TabSnap", clipboard: true, file: true };
 const CAPTURE_INTERVAL_MS = 600; // captureVisibleTab は毎秒2回までの制限がある
 const MAX_CANVAS_SIDE = 32000;
 const MAX_CANVAS_AREA = 250_000_000;
@@ -55,11 +57,11 @@ chrome.runtime.onMessage.addListener((msg, sender) => {
   // ポップアップ（拡張機能自身のページ）からの依頼だけを受け付ける
   if (sender.id !== chrome.runtime.id || msg?.type !== "tabsnap-capture") return;
   if (msg.mode !== "visible" && msg.mode !== "full") return;
-  chrome.tabs.get(msg.tabId).then((tab) => run(tab, msg.mode, 250)).catch(() => {});
+  chrome.tabs.get(msg.tabId).then((tab) => run(tab, msg.mode, 250, { waitPermission: !!msg.waitPermission })).catch(() => {});
 });
 
 // ---------- メイン ----------
-async function run(tab, mode, delayMs = 0) {
+async function run(tab, mode, delayMs = 0, opts = {}) {
   if (!tab || busy) return;
   busy = true;
   badge(tab.id, "…", "#555", 0);
@@ -74,13 +76,33 @@ async function run(tab, mode, delayMs = 0) {
     const siteName = await withTimeout(getSiteName(tab), 5000).catch(() => "page");
 
     const jobs = [];
-    if (s.file) jobs.push(withTimeout(saveFile(png, buildFilename(s.folder, siteName, mode)), 60000));
+    let fellBack = false;
+    if (s.file) {
+      jobs.push(withTimeout((async () => {
+        if (s.saveMode === "folder") {
+          // 選んだフォルダに直接保存。許可が切れていたらダウンロードフォルダに保存して△で知らせる
+          const dir = await folderGet();
+          let perm = await folderPermission(dir);
+          // ポップアップから撮影した場合は、ポップアップ側で許可を取り直している最中なので少し待つ
+          for (let i = 0; dir && perm === "prompt" && opts.waitPermission && i < 27; i++) {
+            await sleep(300);
+            perm = await folderPermission(dir);
+          }
+          if (dir && perm === "granted") {
+            await folderWrite(dir, buildFilename("", siteName, mode), dataUrlToBlob(png));
+            return;
+          }
+          fellBack = true;
+        }
+        await saveFile(png, buildFilename(s.saveMode === "folder" ? "TabSnap" : s.folder, siteName, mode));
+      })(), 60000));
+    }
     if (s.clipboard) jobs.push(withTimeout(copyToClipboard(tab.id, png), 20000));
     const results = await Promise.allSettled(jobs);
     const failed = results.filter((r) => r.status === "rejected");
     failed.forEach((r) => console.warn("TabSnap:", r.reason));
 
-    if (failed.length === 0 && !partial) badge(tab.id, "✓", "#2e7d32");
+    if (failed.length === 0 && !partial && !fellBack) badge(tab.id, "✓", "#2e7d32");
     else if (failed.length < results.length) badge(tab.id, "△", "#e69500"); // 片方だけ成功
     else badge(tab.id, "×", "#c62828");
   } catch (e) {
@@ -92,8 +114,17 @@ async function run(tab, mode, delayMs = 0) {
 }
 
 // ---------- 撮影 ----------
+// captureVisibleTab は毎秒2回までなので、前回から間隔を空けてから撮る
+let lastCaptureAt = 0;
+async function rateLimitedCapture(windowId) {
+  const wait = CAPTURE_INTERVAL_MS - (Date.now() - lastCaptureAt);
+  if (wait > 0) await sleep(wait);
+  lastCaptureAt = Date.now();
+  return chrome.tabs.captureVisibleTab(windowId, { format: "png" });
+}
+
 function captureVisible(tab) {
-  return chrome.tabs.captureVisibleTab(tab.windowId, { format: "png" });
+  return rateLimitedCapture(tab.windowId);
 }
 
 async function captureFull(tab) {
@@ -110,18 +141,16 @@ async function captureFull(tab) {
   try {
     let y = 0;
     let lastY = -1;
-    let lastCapture = 0;
     while (true) {
       const [{ result: actualY }] = await chrome.scripting.executeScript({ target, func: pageScrollTo, args: [y] });
       if (actualY === lastY) break;
-      await sleep(Math.max(150, CAPTURE_INTERVAL_MS - (Date.now() - lastCapture)));
+      await sleep(150); // スクロール後の描画を待つ
       // 2枚目以降：スクロールが落ち着いた後、撮る直前に固定要素を隠す
       if (lastY >= 0) await chrome.scripting.executeScript({ target, func: pageHideFixed });
       // 撮影中に別のタブへ切り替えられたら、別のタブが混ざらないよう中止
       const current = await chrome.tabs.get(tab.id);
       if (!current.active) throw new Error("tab switched during capture");
-      lastCapture = Date.now();
-      const url = await chrome.tabs.captureVisibleTab(tab.windowId, { format: "png" });
+      const url = await rateLimitedCapture(tab.windowId);
       const bmp = await createImageBitmap(dataUrlToBlob(url));
       if (!canvas) {
         const scale = bmp.width / m.viewW;
@@ -324,10 +353,18 @@ async function blobToDataUrl(blob) {
   return "data:image/png;base64," + btoa(bin);
 }
 
+const badgeTimers = new Map(); // 前回の表示を消すタイマーが、新しい表示まで消さないようにする
 async function badge(tabId, text, color, clearAfter = 1500) {
+  clearTimeout(badgeTimers.get(tabId));
+  badgeTimers.delete(tabId);
   try {
     await chrome.action.setBadgeBackgroundColor({ color, tabId });
     await chrome.action.setBadgeText({ text, tabId });
-    if (clearAfter) setTimeout(() => chrome.action.setBadgeText({ text: "", tabId }).catch(() => {}), clearAfter);
+    if (clearAfter) {
+      badgeTimers.set(tabId, setTimeout(() => {
+        badgeTimers.delete(tabId);
+        chrome.action.setBadgeText({ text: "", tabId }).catch(() => {});
+      }, clearAfter));
+    }
   } catch (_) {}
 }

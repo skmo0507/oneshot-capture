@@ -25,7 +25,8 @@ Chromeの今のタブを、1アクションでスクリーンショット。<br>
 （Macは `Option` + `Shift` + `S` / `F`。他の拡張機能とキーが重なると自動では割り当てられないので、その場合は `chrome://extensions/shortcuts` で設定してください）
 
 - **クリップボードとPNGに同時保存**：撮ったらすぐLINE・Slack・資料に貼り付けられて、ファイルも残る
-- **自動ファイル名**：`ダウンロード/TabSnap/サイト名_2026-12-04_134700.png`（ページ全体は `_全体` 付き）
+- **自動ファイル名**：`サイト名_2026-12-04_134700.png`（ページ全体は `_全体` 付き）
+- **保存先は自由**：デスクトップなど、PCの好きなフォルダを選んで直接保存（初期設定は `ダウンロード/TabSnap/`）
 - **確認画面なし**：編集画面もダイアログも出ません。結果はアイコンの小さなマーク（✓ / △ / ×）でわかります
 - **完全ローカル**：画像はあなたのパソコンから出ません。通信・解析・広告は一切なし
 - **ボタンの動作は設定で変更可**：メニューで選ぶ／押したら即・表示範囲／押したら即・ページ全体
@@ -44,6 +45,9 @@ Chromeの今のタブを、1アクションでスクリーンショット。<br>
 ## 設定
 拡張機能のアイコンを右クリック →「オプション」。
 ショートカットの変更は `chrome://extensions/shortcuts` から。
+
+## 好きなフォルダに保存するとき
+設定の「好きなフォルダ」→「フォルダを選ぶ…」で保存先を選びます。Chromeを再起動すると書き込み許可が切れることがあります。その場合、ツールバーのメニューから撮影すると許可を確認し直します。右クリックやショートカットで撮影したときは、ダウンロードフォルダの `TabSnap` に保存してアイコンに△を表示します（設定画面の「書き込みを許可する」でも許可し直せます）。
 
 ## できないこと
 - `chrome://` のページとChromeウェブストアは、Chromeの仕様で撮影できません
@@ -81,7 +85,8 @@ scripts/     配布用zipの作成スクリプト
 
 (On Mac: `Option` + `Shift` + `S` / `F`. If a shortcut clashes with another extension, Chrome leaves it unassigned — set it at `chrome://extensions/shortcuts`.)
 
-- Automatic file names: `Downloads/TabSnap/SiteName_2026-12-04_134700.png` (`_full` for full-page)
+- Automatic file names: `SiteName_2026-12-04_134700.png` (`_full` for full-page)
+- Save to any folder on your PC (e.g. Desktop) via a folder picker — default is `Downloads/TabSnap/`
 - No editor, no confirmation dialogs — a small badge (✓ / △ / ×) shows the result
 - The toolbar button can be set to show a menu, or to capture instantly
 
