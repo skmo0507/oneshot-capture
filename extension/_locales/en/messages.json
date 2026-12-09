@@ -91,5 +91,8 @@
   },
   "optBackToDownloads": {
     "message": "Back to Downloads"
+  },
+  "optPickHint": {
+    "message": "Chrome doesn't allow choosing Desktop, Documents or Downloads itself. Use “New Folder” in the picker to make a folder inside it (e.g. Desktop › Screenshots) and choose that."
   }
 }
