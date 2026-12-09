@@ -1,76 +1,75 @@
-const DEFAULTS = { buttonMode: "menu", saveMode: "downloads", folder: "TabSnap", clipboard: true, file: true };
+// 設定画面
+// 保存場所は「ダウンロード › TabSnap」（初期設定）か、Finder / エクスプローラーで選んだフォルダのどちらか。
+const DEFAULTS = { buttonMode: "menu", saveMode: "downloads", clipboard: true, file: true };
 const $ = (id) => document.getElementById(id);
 const t = (k) => chrome.i18n.getMessage(k);
 document.title = t("optTitle");
 
-function radio(name) { return document.querySelector(`input[name=${name}]:checked`)?.value; }
 function setRadio(name, value, fallback) {
   (document.querySelector(`input[name=${name}][value="${value}"]`) ||
    document.querySelector(`input[name=${name}][value="${fallback}"]`)).checked = true;
 }
 
-function refreshEnabled() {
-  $("whereBox").classList.toggle("off", !$("file").checked);
-  const mode = radio("saveMode");
-  $("folderBox").classList.toggle("off", mode !== "folder");
-  $("downloadsBox").classList.toggle("off", mode !== "downloads");
+let current = { ...DEFAULTS };
+
+function flashSaved() {
+  $("saved").textContent = t("optSaved");
+  setTimeout(() => ($("saved").textContent = ""), 1200);
 }
 
-async function refreshFolder() {
-  const dir = await folderGet().catch(() => null);
-  $("folderName").textContent = dir ? t("optSelected") + dir.name : t("optNoFolder");
-  const perm = await folderPermission(dir);
-  $("permRow").hidden = !dir;
-  if (!dir) return;
-  if (perm === "granted") {
-    $("permMsg").className = "ok"; $("permMsg").textContent = "✓ " + t("optGranted"); $("regrant").hidden = true;
+function store(patch) {
+  current = { ...current, ...patch };
+  // どちらもOFFだと何も保存されないので、ファイル保存は残す
+  if (!current.clipboard && !current.file) { current.file = true; $("file").checked = true; }
+  chrome.storage.sync.set(current, flashSaved);
+  render();
+}
+
+async function render() {
+  $("place").classList.toggle("off", !current.file);
+  const dir = current.saveMode === "folder" ? await folderGet().catch(() => null) : null;
+  if (dir) {
+    $("placeName").textContent = dir.name;
+    $("reset").hidden = false;
+    $("permWarn").hidden = (await folderPermission(dir)) === "granted";
   } else {
-    $("permMsg").className = "warn"; $("permMsg").textContent = t("optNeedsGrant"); $("regrant").hidden = false;
+    $("placeName").textContent = t("optDownloadsPlace");
+    $("reset").hidden = true;
+    $("permWarn").hidden = true;
   }
 }
 
 chrome.storage.sync.get(DEFAULTS, (s) => {
-  setRadio("buttonMode", s.buttonMode, "menu");
-  setRadio("saveMode", s.saveMode, "downloads");
-  $("clipboard").checked = s.clipboard;
-  $("file").checked = s.file;
-  $("folder").value = s.folder;
-  refreshEnabled();
-  refreshFolder();
+  current = { ...DEFAULTS, ...s };
+  setRadio("buttonMode", current.buttonMode, "menu");
+  $("clipboard").checked = current.clipboard;
+  $("file").checked = current.file;
+  render();
 });
 
-function save() {
-  const s = {
-    buttonMode: radio("buttonMode"),
-    saveMode: radio("saveMode"),
-    clipboard: $("clipboard").checked,
-    file: $("file").checked,
-    folder: $("folder").value.trim()
-  };
-  // どちらもOFFだと何も保存されないので、ファイル保存は残す
-  if (!s.clipboard && !s.file) { s.file = true; $("file").checked = true; }
-  refreshEnabled();
-  chrome.storage.sync.set(s, () => {
-    $("saved").textContent = t("optSaved");
-    setTimeout(() => ($("saved").textContent = ""), 1200);
-  });
-}
-document.addEventListener("change", save);
-$("folder").addEventListener("input", save);
+document.querySelectorAll("input[name=buttonMode]").forEach((el) =>
+  el.addEventListener("change", () => store({ buttonMode: el.value })));
+$("clipboard").addEventListener("change", () => store({ clipboard: $("clipboard").checked }));
+$("file").addEventListener("change", () => store({ file: $("file").checked }));
 
+// 「場所を変える…」→ Finder / エクスプローラーでフォルダを選ぶ
 $("pick").addEventListener("click", async () => {
   try {
     const dir = await window.showDirectoryPicker({ id: "tabsnap", mode: "readwrite", startIn: "desktop" });
     await folderSet(dir);
-    setRadio("saveMode", "folder", "folder");
-    save();
+    store({ saveMode: "folder" });
   } catch (e) {
     if (e.name !== "AbortError") alert(t("optFolderPickError"));
   }
-  refreshFolder();
+});
+
+// 「ダウンロードに戻す」
+$("reset").addEventListener("click", async () => {
+  await folderSet(null);
+  store({ saveMode: "downloads" });
 });
 
 $("regrant").addEventListener("click", async () => {
   await folderRequestPermission(await folderGet());
-  refreshFolder();
+  render();
 });

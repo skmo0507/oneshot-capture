@@ -9,17 +9,20 @@
   fieldset { border: 1px solid #ddd; border-radius: 8px; margin: 16px 0; padding: 12px 16px; }
   legend { font-weight: 600; padding: 0 6px; }
   label { display: block; margin: 6px 0; }
-  input[type=text] { width: 100%; padding: 6px; box-sizing: border-box; margin-top: 4px; }
   .note { color: #666; font-size: 13px; }
-  .sub { margin: 4px 0 12px 24px; }
-  .sub.off { opacity: .45; pointer-events: none; }
+  .place { margin: 12px 0 4px 24px; }
+  .place.off { opacity: .45; pointer-events: none; }
+  .placeLabel { font-size: 13px; color: #666; margin-bottom: 6px; }
+  .placeRow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .path { display: inline-flex; align-items: center; gap: 6px; background: #f6f6f7; border: 1px solid #e3e3e6;
+          border-radius: 8px; padding: 7px 12px; font-size: 15px; font-weight: 600; }
   button { padding: 7px 14px; border: 1px solid #ccc; border-radius: 8px; background: #fff; cursor: pointer; font-size: 14px; }
   button.primary { background: #f2662f; border-color: #f2662f; color: #fff; font-weight: 600; }
-  .folder { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 6px 0; }
-  .folder b { font-size: 15px; }
-  .ok { color: #2e7d32; font-size: 13px; }
-  .warn { color: #b45309; font-size: 13px; }
+  .link { border: 0; background: none; color: #666; text-decoration: underline; padding: 4px; font-size: 13px; }
+  .warn { margin-top: 10px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+          background: #fff7ed; border: 1px solid #fed7aa; color: #9a3412; border-radius: 8px; padding: 8px 12px; font-size: 13px; }
   #saved { color: #2e7d32; font-size: 13px; height: 1em; }
+  [hidden] { display: none !important; }
 </style>
 </head>
 <body>
@@ -37,26 +40,16 @@
   <label><input type="checkbox" id="clipboard"> <span data-i18n="optClipboard"></span></label>
   <label><input type="checkbox" id="file"> <span data-i18n="optFile"></span></label>
 
-  <div id="whereBox" class="sub">
-    <p style="margin:10px 0 4px;font-weight:600" data-i18n="optSaveWhere"></p>
-
-    <label><input type="radio" name="saveMode" value="folder"> <span data-i18n="optModeFolder"></span></label>
-    <div id="folderBox" class="sub">
-      <div class="folder">
-        <button id="pick" class="primary" data-i18n="optPickFolder"></button>
-        <span id="folderName" class="note"></span>
-      </div>
-      <div id="permRow" class="folder" hidden>
-        <span id="permMsg"></span>
-        <button id="regrant" data-i18n="optRegrant" hidden></button>
-      </div>
-      <p class="note" data-i18n="optFolderNote2"></p>
+  <div id="place" class="place">
+    <div class="placeLabel" data-i18n="optSaveWhere"></div>
+    <div class="placeRow">
+      <span class="path">📁 <span id="placeName"></span></span>
+      <button id="pick" class="primary" data-i18n="optPickFolder"></button>
+      <button id="reset" class="link" data-i18n="optBackToDownloads" hidden></button>
     </div>
-
-    <label><input type="radio" name="saveMode" value="downloads"> <span data-i18n="optModeDownloads"></span></label>
-    <div id="downloadsBox" class="sub">
-      <label><span data-i18n="optFolder"></span><input type="text" id="folder"></label>
-      <p class="note" data-i18n="optFolderNote"></p>
+    <div id="permWarn" class="warn" hidden>
+      <span data-i18n="optNeedsGrant"></span>
+      <button id="regrant" data-i18n="optRegrant"></button>
     </div>
   </div>
 </fieldset>

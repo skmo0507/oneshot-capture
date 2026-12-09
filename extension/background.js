@@ -6,7 +6,8 @@
 
 importScripts("folder.js");
 
-const DEFAULTS = { buttonMode: "menu", saveMode: "downloads", folder: "TabSnap", clipboard: true, file: true };
+const DEFAULTS = { buttonMode: "menu", saveMode: "downloads", clipboard: true, file: true };
+const DOWNLOADS_SUBFOLDER = "TabSnap"; // 初期の保存場所：ダウンロード › TabSnap
 const CAPTURE_INTERVAL_MS = 600; // captureVisibleTab は毎秒2回までの制限がある
 const MAX_CANVAS_SIDE = 32000;
 const MAX_CANVAS_AREA = 250_000_000;
@@ -94,7 +95,7 @@ async function run(tab, mode, delayMs = 0, opts = {}) {
           }
           fellBack = true;
         }
-        await saveFile(png, buildFilename(s.saveMode === "folder" ? "TabSnap" : s.folder, siteName, mode));
+        await saveFile(png, buildFilename(DOWNLOADS_SUBFOLDER, siteName, mode));
       })(), 60000));
     }
     if (s.clipboard) jobs.push(withTimeout(copyToClipboard(tab.id, png), 20000));
