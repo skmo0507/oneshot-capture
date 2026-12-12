@@ -46,7 +46,7 @@ Chromeの今のタブを、1アクションでスクリーンショット。
 ・クリップボードとPNGに同時保存：すぐ貼り付けられて、ファイルも残る
 ・自動ファイル名：「サイト名_日時.png」で保存。「ダウンロード (12).png」問題とお別れ
 ・確認画面なし：編集画面もダイアログも出ません。結果はアイコンの小さなマークでわかります
-・ページ全体もOK：自動でスクロールして1枚に。固定ヘッダーの重複も防ぎます
+・ページ全体もOK：自動でスクロールして1枚に。固定ヘッダーの重複も防ぎ、チャット画面のような中の枠のスクロールにも対応
 ・保存先は自由：Finder／エクスプローラーで好きなフォルダ（デスクトップなど）を選ぶだけ
 ・カスタマイズ：ボタンの動作（メニュー／即撮影）、保存先のオン・オフ、ショートカットを変更可能
 
@@ -60,7 +60,7 @@ https://github.com/skmo0507/oneshot-capture
 ・chrome:// のページとChromeウェブストアはChromeの仕様で撮影できません
 ・PDFビューアなどでは、ページ全体を選んでも表示範囲のみの保存になります
 ・クリップボードへのコピーは https のページのみです（http のページではPNG保存のみ）
-・ページ全体の撮影は縦方向のみです。内側の枠だけがスクロールするサイト（地図・チャットなど）では表示範囲のみになることがあり、とても長いページは高さ約32,000pxで打ち切ります
+・ページ全体の撮影は縦方向のみです。チャットや管理画面のように中の枠だけがスクロールする画面では、いちばん大きな枠の中身をつなぎ合わせます。とても長いページは高さ約32,000pxで打ち切ります
 ・Macのショートカットは Option+Shift+S / F です
 
 不具合・ご要望はGitHubのIssuesへお寄せください。
@@ -93,7 +93,7 @@ Open source on GitHub: https://github.com/skmo0507/oneshot-capture
 • chrome:// pages and the Chrome Web Store cannot be captured (Chrome restriction)
 • On the PDF viewer and similar pages, "full page" saves the visible area only
 • Clipboard copy works on https pages only (http pages: PNG file only)
-• Full-page capture is vertical only; sites that scroll inside an inner panel (maps, chat apps) may capture only the visible area, and very long pages stop at about 32,000 px
+• Full-page capture is vertical only; on chat apps and dashboards that scroll inside a panel, the largest panel's whole content is stitched. Very long pages stop at about 32,000 px
 • On Mac, the shortcuts are Option+Shift+S / F
 
 Bug reports and requests: GitHub Issues.

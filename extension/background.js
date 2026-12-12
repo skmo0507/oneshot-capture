@@ -11,6 +11,7 @@ const DOWNLOADS_SUBFOLDER = "TabSnap"; // 初期の保存場所：ダウンロ�
 const CAPTURE_INTERVAL_MS = 600; // captureVisibleTab は毎秒2回までの制限がある
 const MAX_CANVAS_SIDE = 32000;
 const MAX_CANVAS_AREA = 250_000_000;
+const INNER_OVERLAP = 12; // 枠をスクロールして撮るとき、1枚ずつ重ねる幅（px）
 const t = (key) => chrome.i18n.getMessage(key);
 
 let busy = false;
@@ -138,7 +139,13 @@ async function captureFull(tab) {
     return { png: await captureVisible(tab), partial: true };
   }
 
-  let canvas, ctx, height;
+  // ページ全体ではなく「ページの中の枠」だけがスクロールする画面（チャット・管理画面など）では、
+  // その枠をスクロールしながら、枠の部分だけを縦につなぎ合わせる。
+  // 出力の座標：画面の y 行は、枠のスクロール量 s のとき y + s の位置に置く。
+  const inner = m.mode === "inner";
+  const maxScroll = inner ? m.maxScroll : null;
+
+  let canvas, ctx, height, scale;
   try {
     let y = 0;
     let lastY = -1;
@@ -154,20 +161,42 @@ async function captureFull(tab) {
       const url = await rateLimitedCapture(tab.windowId);
       const bmp = await createImageBitmap(dataUrlToBlob(url));
       if (!canvas) {
-        const scale = bmp.width / m.viewW;
-        height = Math.min(Math.ceil(m.totalH * scale), MAX_CANVAS_SIDE, Math.floor(MAX_CANVAS_AREA / bmp.width));
+        scale = bmp.width / m.viewW;
+        const fullH = inner ? m.viewH + maxScroll : m.totalH;
+        height = Math.min(Math.ceil(fullH * scale), MAX_CANVAS_SIDE, Math.floor(MAX_CANVAS_AREA / bmp.width));
         canvas = new OffscreenCanvas(bmp.width, height);
         ctx = canvas.getContext("2d");
-        m.scale = scale;
+        ctx.fillStyle = "#fff";
+        ctx.fillRect(0, 0, bmp.width, height);
       }
-      const dy = Math.floor(actualY * m.scale);
-      const bottom = dy + bmp.height;
-      ctx.drawImage(bmp, 0, dy); // 1枚ずつすぐ描いて解放し、メモリを抑える
+      let bottom;
+      if (!inner) {
+        const dy = Math.floor(actualY * scale);
+        ctx.drawImage(bmp, 0, dy); // 1枚ずつすぐ描いて解放し、メモリを抑える
+        bottom = dy + bmp.height;
+      } else {
+        const r = m.rect; // 枠の見えている範囲（画面座標）
+        const sx = Math.floor(r.left * scale), sw = Math.ceil((r.right - r.left) * scale);
+        const sy = Math.floor(r.top * scale), sh = Math.ceil((r.bottom - r.top) * scale);
+        const off = Math.floor(actualY * scale);
+        if (lastY < 0) ctx.drawImage(bmp, 0, 0);                         // 1枚目は画面全体
+        else {
+          // 2枚目以降は枠の部分だけ。上端の数pxは枠の角の丸みや影が写るので使わず、前の1枚と重ねる
+          const cut = Math.ceil(INNER_OVERLAP * scale);
+          ctx.drawImage(bmp, sx, sy + cut, sw, sh - cut, sx, sy + cut + off, sw, sh - cut);
+        }
+        bottom = sy + off + sh;
+        if (actualY >= maxScroll) {
+          // 最後：枠より下（入力欄など）を、つなぎ合わせた枠の下に置く
+          const by = Math.floor(r.bottom * scale);
+          if (bmp.height > by) ctx.drawImage(bmp, 0, by, bmp.width, bmp.height - by, 0, by + off, bmp.width, bmp.height - by);
+        }
+      }
       bmp.close();
       lastY = actualY;
-      if (bottom >= height) break;                 // 上限の高さに達した
-      if (actualY + m.viewH >= m.totalH) break;     // ページの最後まで撮った
-      y = actualY + m.viewH;
+      if (bottom >= height) break;                                      // 上限の高さに達した
+      if (inner ? actualY >= maxScroll : actualY + m.viewH >= m.totalH) break; // 最後まで撮った
+      y = actualY + (inner ? Math.max(1, m.rect.bottom - m.rect.top - 2 * INNER_OVERLAP) : m.viewH);
     }
   } finally {
     await chrome.scripting.executeScript({ target, func: pageRestore }).catch(() => {});
@@ -183,27 +212,62 @@ function pagePrepare() {
     "html,body{scroll-behavior:auto!important;scrollbar-width:none!important}" +
     "::-webkit-scrollbar{display:none!important}";
   document.documentElement.appendChild(st);
-  window.__tabsnap = { x: scrollX, y: scrollY, hidden: [] };
-  const el = document.scrollingElement || document.documentElement;
-  return {
-    viewW: document.documentElement.clientWidth || innerWidth,
-    viewH: innerHeight,
-    totalH: Math.max(el.scrollHeight, document.body ? document.body.scrollHeight : 0)
-  };
+  window.__tabsnap = { x: scrollX, y: scrollY, hidden: [], el: null };
+  const root = document.scrollingElement || document.documentElement;
+  const viewW = document.documentElement.clientWidth || innerWidth;
+  const viewH = innerHeight;
+  const totalH = Math.max(root.scrollHeight, document.body ? document.body.scrollHeight : 0);
+  const docExtra = totalH - viewH;
+
+  // ページの中でいちばん大きくスクロールする枠を探す（チャット欄など）
+  let best = null, bestExtra = 0;
+  for (const el of document.querySelectorAll("body *")) {
+    if (el.scrollHeight - el.clientHeight < 50) continue;
+    const oy = getComputedStyle(el).overflowY;
+    if (oy !== "auto" && oy !== "scroll" && oy !== "overlay") continue;
+    const r = el.getBoundingClientRect();
+    const visH = Math.min(r.bottom, viewH) - Math.max(r.top, 0);
+    if (r.width < viewW * 0.3 || visH < viewH * 0.3) continue;
+    const extra = el.scrollHeight - el.clientHeight;
+    if (extra > bestExtra) { best = el; bestExtra = extra; }
+  }
+  // ページ自体のスクロールより、枠のスクロールのほうが長いときだけ枠を撮る
+  if (best && bestExtra > Math.max(docExtra, 0)) {
+    const s = window.__tabsnap;
+    s.el = best;
+    s.elTop = best.scrollTop;
+    s.elBehavior = [best.style.getPropertyValue("scroll-behavior"), best.style.getPropertyPriority("scroll-behavior")];
+    best.style.setProperty("scroll-behavior", "auto", "important");
+    const r = best.getBoundingClientRect();
+    // 枠の中身が見える範囲（枠線を除く・画面からはみ出た分を除く）
+    const top = Math.max(r.top + best.clientTop, 0);
+    const bottom = Math.min(r.top + best.clientTop + best.clientHeight, viewH);
+    const left = Math.max(r.left + best.clientLeft, 0);
+    const right = Math.min(r.left + best.clientLeft + best.clientWidth, viewW);
+    return { mode: "inner", viewW, viewH, totalH, rect: { top, bottom, left, right }, maxScroll: bestExtra };
+  }
+  return { mode: "page", viewW, viewH, totalH };
 }
 
 function pageScrollTo(y) {
+  const s = window.__tabsnap;
+  if (s && s.el) {
+    s.el.scrollTop = y;
+    return Math.floor(s.el.scrollTop);
+  }
   window.scrollTo(0, y);
   return Math.floor(window.scrollY);
 }
 
 // 固定ヘッダーなどが何度も写らないようにする。fixed は非表示に、sticky は通常の配置（static）に戻す。
 // スクロールに応じて後から固定される要素もあるので、撮影のたびに確認する。
+// 枠をスクロールして撮るときは、枠の中の要素だけを対象にする（枠の外は1枚目と最後の1枚しか使わないため）。
 function pageHideFixed() {
   const s = window.__tabsnap;
   if (!s) return;
   s.done = s.done || new WeakSet();
-  for (const el of document.querySelectorAll("body *")) {
+  const scope = s.el || document.body;
+  for (const el of scope.querySelectorAll("*")) {
     if (s.done.has(el)) continue;
     const p = getComputedStyle(el).position;
     if (p === "fixed") {
@@ -224,6 +288,11 @@ function pageRestore() {
   if (!s) return;
   for (const [el, prop, v, pr] of s.hidden.reverse()) {
     if (v) el.style.setProperty(prop, v, pr); else el.style.removeProperty(prop);
+  }
+  if (s.el) {
+    const [v, pr] = s.elBehavior;
+    if (v) s.el.style.setProperty("scroll-behavior", v, pr); else s.el.style.removeProperty("scroll-behavior");
+    s.el.scrollTop = s.elTop;
   }
   window.scrollTo(s.x, s.y);
   delete window.__tabsnap;

@@ -59,7 +59,7 @@ Chromeの今のタブを、1アクションでスクリーンショット。<br>
 - `chrome://` のページとChromeウェブストアは、Chromeの仕様で撮影できません
 - PDFビューアなどスクリプトを動かせないページでは、ページ全体を選んでも表示範囲だけを保存します（クリップボードへのコピーもできません）
 - クリップボードへのコピーは https のページ（と localhost）のみ。http のページではPNG保存だけになります
-- ページ全体の撮影は「ページそのもの」を縦にスクロールして結合します。地図やチャットのように内側の枠だけがスクロールするサイトでは表示範囲だけになることがあり、横に長いページは画面の幅で切れます
+- ページ全体の撮影は縦方向のみで、横に長いページは画面の幅で切れます。チャットや管理画面のように「ページの中の枠」だけがスクロールする画面では、いちばん大きな枠を自動で見つけて、その中身をつなぎ合わせます（枠が複数あるときは最大の1つだけ。地図のようにスクロールしない画面は表示範囲になります）
 - 極端に長いページは高さ約32,000px（画面倍率込み）で打ち切ります
 - アドレスバーに入力中にショートカットを押すと、クリップボードへのコピーができないことがあります（PNG保存はされます）
 
@@ -98,6 +98,6 @@ scripts/     配布用zipの作成スクリプト
 
 **Install:** Chrome Web Store (coming soon), or click **Code → Download ZIP**, unzip, and load the **`extension`** folder at `chrome://extensions` with Developer mode on.
 
-**Limitations:** `chrome://` pages and the Chrome Web Store can't be captured. On pages where scripts can't run (e.g. the PDF viewer), "full page" falls back to the visible area and clipboard copy is unavailable. Clipboard copy works on https pages only. Full-page capture scrolls the page itself vertically: sites that scroll inside an inner panel may capture only the visible area, wide pages are cut at the window width, and very long pages are cut at about 32,000 px (including screen scaling).
+**Limitations:** `chrome://` pages and the Chrome Web Store can't be captured. On pages where scripts can't run (e.g. the PDF viewer), "full page" falls back to the visible area and clipboard copy is unavailable. Clipboard copy works on https pages only. Full-page capture is vertical only and wide pages are cut at the window width. On apps that scroll inside an inner panel (chats, dashboards), the largest scrolling panel is detected and its whole content is stitched; and very long pages are cut at about 32,000 px (including screen scaling).
 
 [Privacy Policy](PRIVACY.md) · [MIT License](LICENSE) © 2026 KT
