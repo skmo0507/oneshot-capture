@@ -1,5 +1,7 @@
 # ストア掲載情報（Chromeウェブストア / Edgeアドオン）
 
+> ⚠ 画像・説明文・概要に「無料／free」「おすすめ」「最高」「最新」「プレミアム」などの表現は使えません（2026-12-14 に「無料」で一度却下。ポリシー：ステータスやプロモーション情報の虚偽表示）。
+
 申請フォームにそのまま貼り付けられる文面です。
 
 ---
@@ -47,10 +49,10 @@ Chromeの今のタブを、1アクションでスクリーンショット。
 ・自動ファイル名：「サイト名_日時.png」で保存。「ダウンロード (12).png」問題とお別れ
 ・確認画面なし：編集画面もダイアログも出ません。結果はアイコンの小さなマークでわかります
 ・ページ全体もOK：自動でスクロールして1枚に。固定ヘッダーの重複も防ぎ、チャット画面のような中の枠のスクロールにも対応
-・保存先は自由：Finder／エクスプローラーで好きなフォルダ（デスクトップなど）を選ぶだけ
+・保存先は自由：Finder／エクスプローラーで好きなフォルダ（デスクトップの中のフォルダなど）を選ぶだけ
 ・カスタマイズ：ボタンの動作（メニュー／即撮影）、保存先のオン・オフ、ショートカットを変更可能
 
-■ 完全ローカル・広告なし・無料
+■ 完全ローカル・広告なし
 撮影した画像は、あなたのパソコンから外に出ません。
 外部との通信、アクセス解析、広告は一切ありません。
 ソースコードはGitHubで公開しています。
@@ -84,7 +86,7 @@ Screenshot the current Chrome tab in one action — saved to your clipboard and 
 • Save anywhere: pick any folder on your PC (e.g. Desktop) and save directly to it
 • Customizable: toolbar button behavior (menu / instant), clipboard/file on/off, shortcuts
 
-■ 100% local, no ads, free
+■ 100% local, no ads
 Your screenshots never leave your computer.
 No data is sent anywhere — no analytics, no ads.
 Open source on GitHub: https://github.com/skmo0507/oneshot-capture
