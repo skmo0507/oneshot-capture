@@ -63,7 +63,7 @@
     "message": "ショートカット"
   },
   "optShortcutNote": {
-    "message": "初期値：表示範囲 Alt+Shift+S ／ ページ全体 Alt+Shift+F。変更は chrome://extensions/shortcuts から。"
+    "message": "初期値：表示範囲 Alt+Shift+S ／ ページ全体 Alt+Shift+F ／ 範囲を選ぶ Alt+Shift+A。変更は chrome://extensions/shortcuts から。"
   },
   "optPrivacy": {
     "message": "撮影した画像は外部に送信されません。すべてお使いのブラウザ内で処理されます。"
@@ -94,5 +94,23 @@
   },
   "optPickHint": {
     "message": "デスクトップ・書類・ダウンロードそのものはChromeの決まりで選べません。選択画面の「新規フォルダ」で中にフォルダ（例：デスクトップ › スクショ）を作って選んでください。"
+  },
+  "menuArea": {
+    "message": "スクショ：範囲を選ぶ"
+  },
+  "cmdArea": {
+    "message": "範囲を選んで撮影"
+  },
+  "popupArea": {
+    "message": "範囲を選ぶ"
+  },
+  "areaSuffix": {
+    "message": "範囲"
+  },
+  "areaHint": {
+    "message": "ドラッグで範囲を選んでください（Escでやめる）"
+  },
+  "optAsk": {
+    "message": "保存のたびに場所を選ぶ（デスクトップにも保存できます）"
   }
 }

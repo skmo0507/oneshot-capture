@@ -26,12 +26,14 @@ function store(patch) {
 }
 
 async function render() {
-  $("place").classList.toggle("off", !current.file);
-  const dir = current.saveMode === "folder" ? await folderGet().catch(() => null) : null;
+  $("ask").checked = current.saveMode === "ask";
+  $("ask").disabled = !current.file;
+  $("place").classList.toggle("off", !current.file || current.saveMode === "ask");
+  const dir = current.saveMode !== "downloads" ? await folderGet().catch(() => null) : null;
   if (dir) {
     $("placeName").textContent = dir.name;
     $("reset").hidden = false;
-    $("permWarn").hidden = (await folderPermission(dir)) === "granted";
+    $("permWarn").hidden = current.saveMode !== "folder" || (await folderPermission(dir)) === "granted";
   } else {
     $("placeName").textContent = t("optDownloadsPlace");
     $("reset").hidden = true;
@@ -51,6 +53,11 @@ document.querySelectorAll("input[name=buttonMode]").forEach((el) =>
   el.addEventListener("change", () => store({ buttonMode: el.value })));
 $("clipboard").addEventListener("change", () => store({ clipboard: $("clipboard").checked }));
 $("file").addEventListener("change", () => store({ file: $("file").checked }));
+// 「保存のたびに場所を選ぶ」：オフに戻したら、選んだフォルダがあればそれ、無ければダウンロードへ
+$("ask").addEventListener("change", async () => {
+  if ($("ask").checked) store({ saveMode: "ask" });
+  else store({ saveMode: (await folderGet().catch(() => null)) ? "folder" : "downloads" });
+});
 
 // 「場所を変える…」→ Finder / エクスプローラーでフォルダを選ぶ
 $("pick").addEventListener("click", async () => {

@@ -16,8 +16,10 @@ async function go(mode) {
 }
 document.getElementById("visible").addEventListener("click", () => go("visible"));
 document.getElementById("full").addEventListener("click", () => go("full"));
+document.getElementById("area").addEventListener("click", () => go("area"));
 document.getElementById("opts").addEventListener("click", (e) => { e.preventDefault(); chrome.runtime.openOptionsPage(); window.close(); });
 document.addEventListener("keydown", (e) => {
   if (e.key === "1") go("visible");
   if (e.key === "2") go("full");
+  if (e.key === "3") go("area");
 });

@@ -63,7 +63,7 @@
     "message": "Keyboard shortcuts"
   },
   "optShortcutNote": {
-    "message": "Defaults: visible area Alt+Shift+S / full page Alt+Shift+F. Change them at chrome://extensions/shortcuts."
+    "message": "Defaults: visible area Alt+Shift+S / full page Alt+Shift+F / select area Alt+Shift+A. Change them at chrome://extensions/shortcuts."
   },
   "optPrivacy": {
     "message": "Screenshots never leave your computer. Everything is processed inside your browser."
@@ -94,5 +94,23 @@
   },
   "optPickHint": {
     "message": "Chrome doesn't allow choosing Desktop, Documents or Downloads itself. Use “New Folder” in the picker to make a folder inside it (e.g. Desktop › Screenshots) and choose that."
+  },
+  "menuArea": {
+    "message": "Screenshot: select area"
+  },
+  "cmdArea": {
+    "message": "Capture a selected area"
+  },
+  "popupArea": {
+    "message": "Select area"
+  },
+  "areaSuffix": {
+    "message": "area"
+  },
+  "areaHint": {
+    "message": "Drag to select an area (Esc to cancel)"
+  },
+  "optAsk": {
+    "message": "Ask where to save each time (you can choose the Desktop)"
   }
 }

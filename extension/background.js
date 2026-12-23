@@ -22,6 +22,7 @@ chrome.runtime.onInstalled.addListener(() => {
     const contexts = ["page", "selection", "link", "image", "video", "audio", "frame", "editable"];
     chrome.contextMenus.create({ id: "visible", title: t("menuVisible"), contexts });
     chrome.contextMenus.create({ id: "full", title: t("menuFull"), contexts });
+    chrome.contextMenus.create({ id: "area", title: t("menuArea"), contexts });
   });
   applyButtonMode();
 });
@@ -52,13 +53,13 @@ chrome.contextMenus.onClicked.addListener((info, tab) => run(tab, info.menuItemI
 
 chrome.commands.onCommand.addListener(async (command, tab) => {
   if (!tab) [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  run(tab, command === "capture-full" ? "full" : "visible");
+  run(tab, command === "capture-full" ? "full" : command === "capture-area" ? "area" : "visible");
 });
 
 chrome.runtime.onMessage.addListener((msg, sender) => {
   // ポップアップ（拡張機能自身のページ）からの依頼だけを受け付ける
   if (sender.id !== chrome.runtime.id || msg?.type !== "tabsnap-capture") return;
-  if (msg.mode !== "visible" && msg.mode !== "full") return;
+  if (!["visible", "full", "area"].includes(msg.mode)) return;
   chrome.tabs.get(msg.tabId).then((tab) => run(tab, msg.mode, 250, { waitPermission: !!msg.waitPermission })).catch(() => {});
 });
 
@@ -71,10 +72,11 @@ async function run(tab, mode, delayMs = 0, opts = {}) {
     if (delayMs) await sleep(delayMs); // ポップアップが閉じるのを待つ
     const s = await settings();
     // 固まったページなどで永久に待ち続けないよう、全体に制限時間を設ける
-    const { png, partial } = await withTimeout(
-      mode === "full" ? captureFull(tab) : captureVisible(tab).then((png) => ({ png, partial: false })),
-      120000
-    );
+    const job = mode === "full" ? captureFull(tab)
+      : mode === "area" ? captureArea(tab)
+      : captureVisible(tab).then((png) => ({ png, partial: false }));
+    const { png, partial, cancelled } = await withTimeout(job, mode === "area" ? 180000 : 120000);
+    if (cancelled) { badge(tab.id, "", "#555"); return; } // 範囲選択をやめた
     const siteName = await withTimeout(getSiteName(tab), 5000).catch(() => "page");
 
     const jobs = [];
@@ -96,8 +98,13 @@ async function run(tab, mode, delayMs = 0, opts = {}) {
           }
           fellBack = true;
         }
+        if (s.saveMode === "ask") {
+          // 保存のたびに Chrome の保存画面で場所を選ぶ（デスクトップそのものも選べる）
+          await saveFile(png, buildFilename("", siteName, mode), { saveAs: true });
+          return;
+        }
         await saveFile(png, buildFilename(DOWNLOADS_SUBFOLDER, siteName, mode));
-      })(), 60000));
+      })(), s.saveMode === "ask" ? 620000 : 60000));
     }
     if (s.clipboard) jobs.push(withTimeout(copyToClipboard(tab.id, png), 20000));
     const results = await Promise.allSettled(jobs);
@@ -204,47 +211,145 @@ async function captureFull(tab) {
   return { png: await blobToDataUrl(await canvas.convertToBlob({ type: "image/png" })), partial: false };
 }
 
+// 範囲を選んで撮る：ページの上でドラッグしてもらい、その部分だけを切り出す
+async function captureArea(tab) {
+  let rect;
+  try {
+    [{ result: rect }] = await chrome.scripting.executeScript({
+      target: { tabId: tab.id }, func: pageSelectArea, args: [t("areaHint")]
+    });
+  } catch (_) {
+    // 選ぶ画面を出せないページ（PDFビューアなど）では、表示範囲を撮る
+    return { png: await captureVisible(tab), partial: true };
+  }
+  if (!rect) return { cancelled: true };
+  const url = await captureVisible(tab);
+  const bmp = await createImageBitmap(dataUrlToBlob(url));
+  const scale = bmp.width / rect.viewW;
+  const sx = Math.max(0, Math.round(rect.x * scale)), sy = Math.max(0, Math.round(rect.y * scale));
+  const sw = Math.min(bmp.width - sx, Math.round(rect.w * scale)), sh = Math.min(bmp.height - sy, Math.round(rect.h * scale));
+  const canvas = new OffscreenCanvas(sw, sh);
+  canvas.getContext("2d").drawImage(bmp, sx, sy, sw, sh, 0, 0, sw, sh);
+  bmp.close();
+  return { png: await blobToDataUrl(await canvas.convertToBlob({ type: "image/png" })), partial: false };
+}
+
+// ページの上に半透明の膜を出し、ドラッグで範囲を選んでもらう（Esc でやめる）
+function pageSelectArea(hint) {
+  return new Promise((resolve) => {
+    const z = "2147483647";
+    const shade = document.createElement("div");
+    shade.style.cssText = `position:fixed;inset:0;z-index:${z};cursor:crosshair;background:rgba(0,0,0,.3);`;
+    const box = document.createElement("div");
+    box.style.cssText = `position:fixed;z-index:${z};border:2px solid #f2662f;box-shadow:0 0 0 99999px rgba(0,0,0,.3);display:none;pointer-events:none;`;
+    const tip = document.createElement("div");
+    tip.textContent = hint;
+    tip.style.cssText = `position:fixed;z-index:${z};top:16px;left:50%;transform:translateX(-50%);background:#1f1f1f;color:#fff;` +
+      "font:600 14px/1.4 system-ui,sans-serif;padding:8px 14px;border-radius:999px;pointer-events:none;";
+    document.documentElement.append(shade, box, tip);
+    let sx = 0, sy = 0, dragging = false;
+    const finish = (r) => {
+      removeEventListener("keydown", onKey, true);
+      shade.remove(); box.remove(); tip.remove();
+      // 膜が消えて描き直されてから撮る
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve(r)));
+    };
+    const onKey = (e) => { if (e.key === "Escape") { e.preventDefault(); finish(null); } };
+    addEventListener("keydown", onKey, true);
+    shade.addEventListener("mousedown", (e) => {
+      e.preventDefault();
+      dragging = true; sx = e.clientX; sy = e.clientY;
+      shade.style.background = "transparent";
+      Object.assign(box.style, { display: "block", left: sx + "px", top: sy + "px", width: "0px", height: "0px" });
+    });
+    shade.addEventListener("mousemove", (e) => {
+      if (!dragging) return;
+      const x = Math.min(sx, e.clientX), y = Math.min(sy, e.clientY);
+      Object.assign(box.style, { left: x + "px", top: y + "px", width: Math.abs(e.clientX - sx) + "px", height: Math.abs(e.clientY - sy) + "px" });
+    });
+    shade.addEventListener("mouseup", (e) => {
+      if (!dragging) return;
+      dragging = false;
+      const x = Math.min(sx, e.clientX), y = Math.min(sy, e.clientY);
+      const w = Math.abs(e.clientX - sx), h = Math.abs(e.clientY - sy);
+      if (w < 5 || h < 5) { finish(null); return; }
+      finish({ x, y, w, h, viewW: innerWidth }); // 撮った画像はスクロールバーも含む幅なので innerWidth で合わせる
+    });
+  });
+}
+
 // ---- 以下4つはページ内（拡張機能専用の隔離環境）で実行される ----
 function pagePrepare() {
-  const st = document.createElement("style");
-  st.id = "__tabsnap_style";
-  st.textContent =
+  const css =
     "html,body{scroll-behavior:auto!important;scrollbar-width:none!important}" +
     "::-webkit-scrollbar{display:none!important}";
-  document.documentElement.appendChild(st);
-  window.__tabsnap = { x: scrollX, y: scrollY, hidden: [], el: null };
+  const addStyle = (doc) => {
+    try {
+      const st = doc.createElement("style");
+      st.id = "__tabsnap_style";
+      st.textContent = css;
+      doc.documentElement.appendChild(st);
+    } catch (_) {}
+  };
+  addStyle(document);
+  window.__tabsnap = { x: scrollX, y: scrollY, hidden: [], el: null, docs: [document] };
   const root = document.scrollingElement || document.documentElement;
   const viewW = document.documentElement.clientWidth || innerWidth;
   const viewH = innerHeight;
   const totalH = Math.max(root.scrollHeight, document.body ? document.body.scrollHeight : 0);
   const docExtra = totalH - viewH;
 
-  // ページの中でいちばん大きくスクロールする枠を探す（チャット欄など）
-  let best = null, bestExtra = 0;
-  for (const el of document.querySelectorAll("body *")) {
-    if (el.scrollHeight - el.clientHeight < 50) continue;
-    const oy = getComputedStyle(el).overflowY;
-    if (oy !== "auto" && oy !== "scroll" && oy !== "overlay") continue;
-    const r = el.getBoundingClientRect();
-    const visH = Math.min(r.bottom, viewH) - Math.max(r.top, 0);
-    if (r.width < viewW * 0.3 || visH < viewH * 0.3) continue;
-    const extra = el.scrollHeight - el.clientHeight;
-    if (extra > bestExtra) { best = el; bestExtra = extra; }
-  }
-  // ページ自体のスクロールより、枠のスクロールのほうが長いときだけ枠を撮る
-  if (best && bestExtra > Math.max(docExtra, 0)) {
+  // いちばん大きくスクロールする場所を探す：ページの中の枠（チャット欄など）と、
+  // 同じサイトの埋め込みページ（iframe。LINEX の管理画面など）の中まで見る。
+  // ox, oy：その文書の左上が、画面のどこにあるか
+  let best = null;
+  const consider = (el, rect, extra) => {
+    const visH = Math.min(rect.bottom, viewH) - Math.max(rect.top, 0);
+    const visW = Math.min(rect.right, viewW) - Math.max(rect.left, 0);
+    if (visW < viewW * 0.3 || visH < viewH * 0.3 || extra < 50) return;
+    if (!best || extra > best.extra) best = { el, rect, extra };
+  };
+  const scan = (doc, ox, oy, depth) => {
+    const view = doc.defaultView;
+    for (const el of doc.querySelectorAll("body *")) {
+      if (el.tagName === "IFRAME" || el.tagName === "FRAME") {
+        if (depth >= 2) continue;
+        let idoc = null;
+        try { idoc = el.contentDocument; } catch (_) {}
+        if (!idoc || !idoc.documentElement) continue; // 別のサイトの埋め込みは触れない
+        const r = el.getBoundingClientRect();
+        const cx = ox + r.left + el.clientLeft, cy = oy + r.top + el.clientTop;
+        const iroot = idoc.scrollingElement || idoc.documentElement;
+        consider(iroot, { left: cx, top: cy, right: cx + el.clientWidth, bottom: cy + el.clientHeight },
+                 iroot.scrollHeight - iroot.clientHeight);
+        if (!window.__tabsnap.docs.includes(idoc)) { window.__tabsnap.docs.push(idoc); addStyle(idoc); }
+        scan(idoc, cx, cy, depth + 1);
+        continue;
+      }
+      if (el.scrollHeight - el.clientHeight < 50) continue;
+      const oyv = view.getComputedStyle(el).overflowY;
+      if (oyv !== "auto" && oyv !== "scroll" && oyv !== "overlay") continue;
+      const r = el.getBoundingClientRect();
+      const left = ox + r.left + el.clientLeft, top = oy + r.top + el.clientTop;
+      consider(el, { left, top, right: left + el.clientWidth, bottom: top + el.clientHeight },
+               el.scrollHeight - el.clientHeight);
+    }
+  };
+  scan(document, 0, 0, 0);
+
+  // ページ自体のスクロールより、中のスクロールのほうが長いときだけ中を撮る
+  if (best && best.extra > Math.max(docExtra, 0)) {
     const s = window.__tabsnap;
-    s.el = best;
-    s.elTop = best.scrollTop;
-    s.elBehavior = [best.style.getPropertyValue("scroll-behavior"), best.style.getPropertyPriority("scroll-behavior")];
-    best.style.setProperty("scroll-behavior", "auto", "important");
-    const r = best.getBoundingClientRect();
-    // 枠の中身が見える範囲（枠線を除く・画面からはみ出た分を除く）
-    const top = Math.max(r.top + best.clientTop, 0);
-    const bottom = Math.min(r.top + best.clientTop + best.clientHeight, viewH);
-    const left = Math.max(r.left + best.clientLeft, 0);
-    const right = Math.min(r.left + best.clientLeft + best.clientWidth, viewW);
-    return { mode: "inner", viewW, viewH, totalH, rect: { top, bottom, left, right }, maxScroll: bestExtra };
+    const el = best.el;
+    s.el = el;
+    s.elTop = el.scrollTop;
+    s.elBehavior = [el.style.getPropertyValue("scroll-behavior"), el.style.getPropertyPriority("scroll-behavior")];
+    el.style.setProperty("scroll-behavior", "auto", "important");
+    const r = best.rect;
+    return {
+      mode: "inner", viewW, viewH, totalH, maxScroll: best.extra,
+      rect: { top: Math.max(r.top, 0), bottom: Math.min(r.bottom, viewH), left: Math.max(r.left, 0), right: Math.min(r.right, viewW) }
+    };
   }
   return { mode: "page", viewW, viewH, totalH };
 }
@@ -269,7 +374,7 @@ function pageHideFixed() {
   const scope = s.el || document.body;
   for (const el of scope.querySelectorAll("*")) {
     if (s.done.has(el)) continue;
-    const p = getComputedStyle(el).position;
+    const p = (el.ownerDocument.defaultView || window).getComputedStyle(el).position;
     if (p === "fixed") {
       s.hidden.push([el, "visibility", el.style.getPropertyValue("visibility"), el.style.getPropertyPriority("visibility")]);
       el.style.setProperty("visibility", "hidden", "important");
@@ -284,7 +389,9 @@ function pageHideFixed() {
 
 function pageRestore() {
   const s = window.__tabsnap;
-  document.getElementById("__tabsnap_style")?.remove();
+  for (const doc of (s && s.docs) || [document]) {
+    try { doc.getElementById("__tabsnap_style")?.remove(); } catch (_) {}
+  }
   if (!s) return;
   for (const [el, prop, v, pr] of s.hidden.reverse()) {
     if (v) el.style.setProperty(prop, v, pr); else el.style.removeProperty(prop);
@@ -301,7 +408,7 @@ function pageRestore() {
 // ---------- ファイル保存 ----------
 let uiHolds = 0; // 保存中の件数。0 になったらダウンロード表示を元に戻す
 
-async function saveFile(dataUrl, filename) {
+async function saveFile(dataUrl, filename, opts = {}) {
   const ui = chrome.downloads.setUiOptions;
   if (ui && ++uiHolds === 1) await ui({ enabled: false }).catch(() => {});
 
@@ -316,18 +423,18 @@ async function saveFile(dataUrl, filename) {
   };
   chrome.downloads.onDeterminingFilename.addListener(nameKeeper);
   try {
-    const id = await chrome.downloads.download({ url: dataUrl, filename, saveAs: false, conflictAction: "uniquify" });
-    await waitDownload(id);
+    const id = await chrome.downloads.download({ url: dataUrl, filename, saveAs: !!opts.saveAs, conflictAction: "uniquify" });
+    await waitDownload(id, opts.saveAs ? 600000 : 15000); // 保存画面で選んでいる間は長めに待つ
   } finally {
     chrome.downloads.onDeterminingFilename.removeListener(nameKeeper);
     if (ui) setTimeout(() => { if (--uiHolds === 0) ui({ enabled: true }).catch(() => {}); }, 800);
   }
 }
 
-function waitDownload(id) {
+function waitDownload(id, ms = 15000) {
   return new Promise((resolve, reject) => {
     const done = (fn, v) => { clearTimeout(timer); chrome.downloads.onChanged.removeListener(listener); fn(v); };
-    const timer = setTimeout(() => done(resolve), 15000);
+    const timer = setTimeout(() => done(resolve), ms);
     function listener(d) {
       if (d.id !== id || !d.state) return;
       if (d.state.current === "complete") done(resolve);
@@ -394,7 +501,8 @@ function buildFilename(folder, siteName, mode) {
   const p = (n) => String(n).padStart(2, "0");
   const stamp = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
   const dir = folder ? folder.split(/[\\/]+/).map(cleanName).filter((x) => x && x !== "..").join("/") : "";
-  const name = `${cleanName(siteName) || "page"}_${stamp}${mode === "full" ? "_" + t("fullSuffix") : ""}.png`;
+  const suffix = mode === "full" ? "_" + t("fullSuffix") : mode === "area" ? "_" + t("areaSuffix") : "";
+  const name = `${cleanName(siteName) || "page"}_${stamp}${suffix}.png`;
   return dir ? `${dir}/${name}` : name;
 }
 
