@@ -6,7 +6,7 @@
 
 importScripts("folder.js");
 
-const DEFAULTS = { buttonMode: "menu", saveMode: "downloads", clipboard: true, file: true };
+const DEFAULTS = { buttonMode: "menu", saveMode: "downloads", format: "png", clipboard: true, file: true };
 const DOWNLOADS_SUBFOLDER = "TabSnap"; // 初期の保存場所：ダウンロード › TabSnap
 const CAPTURE_INTERVAL_MS = 600; // captureVisibleTab は毎秒2回までの制限がある
 const MAX_CANVAS_SIDE = 32000;
@@ -75,36 +75,42 @@ async function run(tab, mode, delayMs = 0, opts = {}) {
     const job = mode === "full" ? captureFull(tab)
       : mode === "area" ? captureArea(tab)
       : captureVisible(tab).then((png) => ({ png, partial: false }));
-    const { png, partial, cancelled } = await withTimeout(job, mode === "area" ? 180000 : 120000);
+    const { png, partial, cancelled, dpr } = await withTimeout(job, mode === "area" ? 180000 : 120000);
     if (cancelled) { badge(tab.id, "", "#555"); return; } // 範囲選択をやめた
     const siteName = await withTimeout(getSiteName(tab), 5000).catch(() => "page");
 
     const jobs = [];
     let fellBack = false;
     if (s.file) {
-      jobs.push(withTimeout((async () => {
-        if (s.saveMode === "folder") {
-          // 選んだフォルダに直接保存。許可が切れていたらダウンロードフォルダに保存して△で知らせる
-          const dir = await folderGet();
-          let perm = await folderPermission(dir);
-          // ポップアップから撮影した場合は、ポップアップ側で許可を取り直している最中なので少し待つ
-          for (let i = 0; dir && perm === "prompt" && opts.waitPermission && i < 27; i++) {
-            await sleep(300);
-            perm = await folderPermission(dir);
+      // 保存する形式：PNG／PDF／両方（設定で選ぶ）
+      const formats = s.format === "pdf" ? ["pdf"] : s.format === "both" ? ["png", "pdf"] : ["png"];
+      for (const fmt of formats) {
+        jobs.push(withTimeout((async () => {
+          const dataUrl = fmt === "pdf" ? await pngToPdfDataUrl(png, dpr || null, tab.width) : png;
+          const filename = (dir) => buildFilename(dir, siteName, mode, fmt);
+          if (s.saveMode === "folder") {
+            // 選んだフォルダに直接保存。許可が切れていたらダウンロードフォルダに保存して△で知らせる
+            const dir = await folderGet();
+            let perm = await folderPermission(dir);
+            // ポップアップから撮影した場合は、ポップアップ側で許可を取り直している最中なので少し待つ
+            for (let i = 0; dir && perm === "prompt" && opts.waitPermission && i < 27; i++) {
+              await sleep(300);
+              perm = await folderPermission(dir);
+            }
+            if (dir && perm === "granted") {
+              await folderWrite(dir, filename(""), dataUrlToBlob(dataUrl));
+              return;
+            }
+            fellBack = true;
           }
-          if (dir && perm === "granted") {
-            await folderWrite(dir, buildFilename("", siteName, mode), dataUrlToBlob(png));
+          if (s.saveMode === "ask") {
+            // 保存のたびに Chrome の保存画面で場所を選ぶ（デスクトップそのものも選べる）
+            await saveFile(dataUrl, filename(""), { saveAs: true });
             return;
           }
-          fellBack = true;
-        }
-        if (s.saveMode === "ask") {
-          // 保存のたびに Chrome の保存画面で場所を選ぶ（デスクトップそのものも選べる）
-          await saveFile(png, buildFilename("", siteName, mode), { saveAs: true });
-          return;
-        }
-        await saveFile(png, buildFilename(DOWNLOADS_SUBFOLDER, siteName, mode));
-      })(), s.saveMode === "ask" ? 620000 : 60000));
+          await saveFile(dataUrl, filename(DOWNLOADS_SUBFOLDER));
+        })(), s.saveMode === "ask" ? 620000 : 60000));
+      }
     }
     if (s.clipboard) jobs.push(withTimeout(copyToClipboard(tab.id, png), 20000));
     const results = await Promise.allSettled(jobs);
@@ -208,7 +214,67 @@ async function captureFull(tab) {
   } finally {
     await chrome.scripting.executeScript({ target, func: pageRestore }).catch(() => {});
   }
-  return { png: await blobToDataUrl(await canvas.convertToBlob({ type: "image/png" })), partial: false };
+  return { png: await blobToDataUrl(await canvas.convertToBlob({ type: "image/png" })), partial: false, dpr: scale };
+}
+
+// ---------- PDF ----------
+// PNG を PDF にする（外部の部品を使わず、ブラウザの中だけで作る）。
+// 縦に長い画像は、PDF の1ページの上限（約5m＝14400pt）を超えないよう、何ページかに分ける。
+// dpr：画面の拡大率（Retina なら 2）。分からないときは、画像の幅と画面の幅（cssWidth）から求める
+async function pngToPdfDataUrl(pngDataUrl, dpr, cssWidth) {
+  const bmp = await createImageBitmap(dataUrlToBlob(pngDataUrl));
+  if (!dpr) dpr = cssWidth ? Math.max(1, bmp.width / cssWidth) : 1;
+  const ptPerPx = 0.75 / dpr;                         // 画面の 1px（CSS）＝ 0.75pt
+  const maxSlicePx = Math.floor(14000 / ptPerPx);     // 1ページに入れる高さ（画像の px）
+  const pages = [];
+  for (let y = 0; y < bmp.height; y += maxSlicePx) {
+    const h = Math.min(maxSlicePx, bmp.height - y);
+    const c = new OffscreenCanvas(bmp.width, h);
+    const ctx = c.getContext("2d");
+    ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, bmp.width, h); // JPEG は透明を持てないので白で埋める
+    ctx.drawImage(bmp, 0, y, bmp.width, h, 0, 0, bmp.width, h);
+    const jpg = new Uint8Array(await (await c.convertToBlob({ type: "image/jpeg", quality: 0.92 })).arrayBuffer());
+    pages.push({ jpg, w: bmp.width, h });
+  }
+  bmp.close();
+
+  const enc = new TextEncoder();
+  const parts = [];
+  let length = 0;
+  const offsets = [];
+  const push = (data) => { const b = typeof data === "string" ? enc.encode(data) : data; parts.push(b); length += b.length; };
+  const obj = (n, body) => { offsets[n] = length; push(`${n} 0 obj\n`); body(); push("\nendobj\n"); };
+
+  push("%PDF-1.4\n%\xE2\xE3\xCF\xD3\n");
+  // 1: カタログ、2: ページの一覧、そのあと 1ページにつき 3つ（ページ・中身・画像）
+  const pageIds = pages.map((_, i) => 3 + i * 3);
+  obj(1, () => push("<< /Type /Catalog /Pages 2 0 R >>"));
+  obj(2, () => push(`<< /Type /Pages /Kids [${pageIds.map((id) => id + " 0 R").join(" ")}] /Count ${pages.length} >>`));
+  pages.forEach((pg, i) => {
+    const id = pageIds[i];
+    const W = (pg.w * ptPerPx).toFixed(2), H = (pg.h * ptPerPx).toFixed(2);
+    const content = `q ${W} 0 0 ${H} 0 0 cm /Im0 Do Q`;
+    obj(id, () => push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /XObject << /Im0 ${id + 2} 0 R >> >> /Contents ${id + 1} 0 R >>`));
+    obj(id + 1, () => push(`<< /Length ${content.length} >>\nstream\n${content}\nendstream`));
+    obj(id + 2, () => {
+      push(`<< /Type /XObject /Subtype /Image /Width ${pg.w} /Height ${pg.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${pg.jpg.length} >>\nstream\n`);
+      push(pg.jpg);
+      push("\nendstream");
+    });
+  });
+  const total = 3 + pages.length * 3;
+  const xref = length;
+  let table = `xref\n0 ${total}\n0000000000 65535 f \n`;
+  for (let n = 1; n < total; n++) table += String(offsets[n]).padStart(10, "0") + " 00000 n \n";
+  push(table);
+  push(`trailer\n<< /Size ${total} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
+
+  const out = new Uint8Array(length);
+  let pos = 0;
+  for (const b of parts) { out.set(b, pos); pos += b.length; }
+  let bin = "";
+  for (let i = 0; i < out.length; i += 0x8000) bin += String.fromCharCode.apply(null, out.subarray(i, i + 0x8000));
+  return "data:application/pdf;base64," + btoa(bin);
 }
 
 // 範囲を選んで撮る：ページの上でドラッグしてもらい、その部分だけを切り出す
@@ -231,7 +297,7 @@ async function captureArea(tab) {
   const canvas = new OffscreenCanvas(sw, sh);
   canvas.getContext("2d").drawImage(bmp, sx, sy, sw, sh, 0, 0, sw, sh);
   bmp.close();
-  return { png: await blobToDataUrl(await canvas.convertToBlob({ type: "image/png" })), partial: false };
+  return { png: await blobToDataUrl(await canvas.convertToBlob({ type: "image/png" })), partial: false, dpr: scale };
 }
 
 // ページの上に半透明の膜を出し、ドラッグで範囲を選んでもらう（Esc でやめる）
@@ -496,13 +562,13 @@ function cleanName(s) {
   return x;
 }
 
-function buildFilename(folder, siteName, mode) {
+function buildFilename(folder, siteName, mode, ext = "png") {
   const d = new Date();
   const p = (n) => String(n).padStart(2, "0");
   const stamp = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
   const dir = folder ? folder.split(/[\\/]+/).map(cleanName).filter((x) => x && x !== "..").join("/") : "";
   const suffix = mode === "full" ? "_" + t("fullSuffix") : mode === "area" ? "_" + t("areaSuffix") : "";
-  const name = `${cleanName(siteName) || "page"}_${stamp}${suffix}.png`;
+  const name = `${cleanName(siteName) || "page"}_${stamp}${suffix}.${ext}`;
   return dir ? `${dir}/${name}` : name;
 }
 
@@ -521,7 +587,8 @@ function dataUrlToBlob(dataUrl) {
   const bin = atob(dataUrl.slice(dataUrl.indexOf(",") + 1));
   const bytes = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  return new Blob([bytes], { type: "image/png" });
+  const mime = dataUrl.slice(5, dataUrl.indexOf(";")) || "application/octet-stream";
+  return new Blob([bytes], { type: mime });
 }
 
 async function blobToDataUrl(blob) {

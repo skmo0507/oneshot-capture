@@ -57,7 +57,7 @@
     "message": "Copy to clipboard"
   },
   "optFile": {
-    "message": "Save as PNG file"
+    "message": "Save as a file"
   },
   "optShortcut": {
     "message": "Keyboard shortcuts"
@@ -112,5 +112,11 @@
   },
   "optAsk": {
     "message": "Ask where to save each time (you can choose the Desktop)"
+  },
+  "optFormat": {
+    "message": "File format (clipboard is always PNG)"
+  },
+  "optFormatBoth": {
+    "message": "Both PNG and PDF"
   }
 }

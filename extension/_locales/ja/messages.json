@@ -57,7 +57,7 @@
     "message": "クリップボードにコピー"
   },
   "optFile": {
-    "message": "PNGファイルとして保存"
+    "message": "ファイルとして保存"
   },
   "optShortcut": {
     "message": "ショートカット"
@@ -112,5 +112,11 @@
   },
   "optAsk": {
     "message": "保存のたびに場所を選ぶ（デスクトップにも保存できます）"
+  },
+  "optFormat": {
+    "message": "保存する形式（クリップボードはいつもPNG）"
+  },
+  "optFormatBoth": {
+    "message": "PNGとPDFの両方"
   }
 }

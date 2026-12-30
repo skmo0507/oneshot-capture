@@ -1,6 +1,6 @@
 // 設定画面
 // 保存場所は「ダウンロード › TabSnap」（初期設定）か、Finder / エクスプローラーで選んだフォルダのどちらか。
-const DEFAULTS = { buttonMode: "menu", saveMode: "downloads", clipboard: true, file: true };
+const DEFAULTS = { buttonMode: "menu", saveMode: "downloads", format: "png", clipboard: true, file: true };
 const $ = (id) => document.getElementById(id);
 const t = (k) => chrome.i18n.getMessage(k);
 document.title = t("optTitle");
@@ -28,6 +28,7 @@ function store(patch) {
 async function render() {
   $("ask").checked = current.saveMode === "ask";
   $("ask").disabled = !current.file;
+  document.querySelectorAll("input[name=format]").forEach((el) => (el.disabled = !current.file));
   $("place").classList.toggle("off", !current.file || current.saveMode === "ask");
   const dir = current.saveMode !== "downloads" ? await folderGet().catch(() => null) : null;
   if (dir) {
@@ -44,6 +45,7 @@ async function render() {
 chrome.storage.sync.get(DEFAULTS, (s) => {
   current = { ...DEFAULTS, ...s };
   setRadio("buttonMode", current.buttonMode, "menu");
+  setRadio("format", current.format, "png");
   $("clipboard").checked = current.clipboard;
   $("file").checked = current.file;
   render();
@@ -51,6 +53,8 @@ chrome.storage.sync.get(DEFAULTS, (s) => {
 
 document.querySelectorAll("input[name=buttonMode]").forEach((el) =>
   el.addEventListener("change", () => store({ buttonMode: el.value })));
+document.querySelectorAll("input[name=format]").forEach((el) =>
+  el.addEventListener("change", () => store({ format: el.value })));
 $("clipboard").addEventListener("change", () => store({ clipboard: $("clipboard").checked }));
 $("file").addEventListener("change", () => store({ file: $("file").checked }));
 // 「保存のたびに場所を選ぶ」：オフに戻したら、選んだフォルダがあればそれ、無ければダウンロードへ
