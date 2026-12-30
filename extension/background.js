@@ -56,11 +56,14 @@ chrome.commands.onCommand.addListener(async (command, tab) => {
   run(tab, command === "capture-full" ? "full" : command === "capture-area" ? "area" : "visible");
 });
 
-chrome.runtime.onMessage.addListener((msg, sender) => {
+chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   // ポップアップ（拡張機能自身のページ）からの依頼だけを受け付ける
   if (sender.id !== chrome.runtime.id || msg?.type !== "tabsnap-capture") return;
   if (!["visible", "full", "area"].includes(msg.mode)) return;
-  chrome.tabs.get(msg.tabId).then((tab) => run(tab, msg.mode, 250, { waitPermission: !!msg.waitPermission })).catch(() => {});
+  // 受け取ったことをすぐ返す。ポップアップはこの返事を待ってから閉じる
+  // （返事を待たずに閉じると、依頼が届く前に消えてしまうことがあるため）
+  sendResponse({ ok: true });
+  chrome.tabs.get(msg.tabId).then((tab) => run(tab, msg.mode, 350, { waitPermission: !!msg.waitPermission })).catch(() => {});
 });
 
 // ---------- メイン ----------
@@ -518,7 +521,7 @@ async function copyToClipboard(tabId, dataUrl) {
       try {
         if (!navigator.clipboard || !window.ClipboardItem) return "unsupported (non-https page)";
         if (!document.hasFocus()) {
-          await new Promise((r) => { addEventListener("focus", r, { once: true }); setTimeout(r, 1500); });
+          await new Promise((r) => { addEventListener("focus", r, { once: true }); setTimeout(r, 3000); });
         }
         const bin = atob(dataUrl.slice(dataUrl.indexOf(",") + 1));
         const bytes = new Uint8Array(bin.length);

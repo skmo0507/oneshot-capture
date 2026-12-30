@@ -1,4 +1,6 @@
 async function go(mode) {
+  if (go.busy) return; // 2回押し防止
+  go.busy = true;
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   let needsPermission = false, dir = null;
   try {
@@ -8,8 +10,12 @@ async function go(mode) {
       needsPermission = !!dir && (await folderPermission(dir)) === "prompt";
     }
   } catch (_) {}
-  // 先に撮影を依頼する（許可の確認でポップアップが閉じても撮影は進むように）
-  if (tab) chrome.runtime.sendMessage({ type: "tabsnap-capture", mode, tabId: tab.id, waitPermission: needsPermission });
+  // 撮影を依頼し、裏側から「受け取りました」が返るまで待つ（待たずに閉じると依頼が消えることがある）
+  if (tab) {
+    try {
+      await chrome.runtime.sendMessage({ type: "tabsnap-capture", mode, tabId: tab.id, waitPermission: needsPermission });
+    } catch (_) {}
+  }
   // 保存先フォルダの書き込み許可が切れていたら、このクリックをきっかけに取り直す
   if (needsPermission) await folderRequestPermission(dir);
   window.close();
