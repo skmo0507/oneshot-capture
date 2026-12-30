@@ -6,7 +6,7 @@
 
 importScripts("folder.js");
 
-const DEFAULTS = { buttonMode: "menu", saveMode: "downloads", format: "png", clipboard: true, file: true };
+const DEFAULTS = { buttonMode: "menu", saveMode: "downloads", format: "png", subfolder: true, clipboard: true, file: true };
 const DOWNLOADS_SUBFOLDER = "TabSnap"; // 初期の保存場所：ダウンロード › TabSnap
 const CAPTURE_INTERVAL_MS = 600; // captureVisibleTab は毎秒2回までの制限がある
 const MAX_CANVAS_SIDE = 32000;
@@ -111,7 +111,8 @@ async function run(tab, mode, delayMs = 0, opts = {}) {
             await saveFile(dataUrl, filename(""), { saveAs: true });
             return;
           }
-          await saveFile(dataUrl, filename(DOWNLOADS_SUBFOLDER));
+          // subfolder がオフなら、Chrome のダウンロード先の直下に保存（ダウンロード先をデスクトップにしていればデスクトップに直接置かれる）
+          await saveFile(dataUrl, filename(s.subfolder === false && s.saveMode === "downloads" ? "" : DOWNLOADS_SUBFOLDER));
         })(), s.saveMode === "ask" ? 620000 : 60000));
       }
     }

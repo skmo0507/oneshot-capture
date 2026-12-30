@@ -118,5 +118,17 @@
   },
   "optFormatBoth": {
     "message": "Both PNG and PDF"
+  },
+  "optSubfolder": {
+    "message": "Create a “TabSnap” folder inside the download location"
+  },
+  "optDownloadsRoot": {
+    "message": "Download location (set in Chrome)"
+  },
+  "optDesktopTip": {
+    "message": "Turn this off and set Chrome's download location to your Desktop to save every screenshot straight to the Desktop."
+  },
+  "optOpenDlSettings": {
+    "message": "Change Chrome's download location"
   }
 }

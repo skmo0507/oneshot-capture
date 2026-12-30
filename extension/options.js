@@ -1,6 +1,6 @@
 // 設定画面
 // 保存場所は「ダウンロード › TabSnap」（初期設定）か、Finder / エクスプローラーで選んだフォルダのどちらか。
-const DEFAULTS = { buttonMode: "menu", saveMode: "downloads", format: "png", clipboard: true, file: true };
+const DEFAULTS = { buttonMode: "menu", saveMode: "downloads", format: "png", subfolder: true, clipboard: true, file: true };
 const $ = (id) => document.getElementById(id);
 const t = (k) => chrome.i18n.getMessage(k);
 document.title = t("optTitle");
@@ -27,6 +27,8 @@ function store(patch) {
 
 async function render() {
   $("ask").checked = current.saveMode === "ask";
+  $("subfolder").checked = current.subfolder !== false;
+  $("dlBox").hidden = current.saveMode !== "downloads";
   $("ask").disabled = !current.file;
   document.querySelectorAll("input[name=format]").forEach((el) => (el.disabled = !current.file));
   $("place").classList.toggle("off", !current.file || current.saveMode === "ask");
@@ -36,7 +38,7 @@ async function render() {
     $("reset").hidden = false;
     $("permWarn").hidden = current.saveMode !== "folder" || (await folderPermission(dir)) === "granted";
   } else {
-    $("placeName").textContent = t("optDownloadsPlace");
+    $("placeName").textContent = current.subfolder === false ? t("optDownloadsRoot") : t("optDownloadsPlace");
     $("reset").hidden = true;
     $("permWarn").hidden = true;
   }
@@ -57,6 +59,9 @@ document.querySelectorAll("input[name=format]").forEach((el) =>
   el.addEventListener("change", () => store({ format: el.value })));
 $("clipboard").addEventListener("change", () => store({ clipboard: $("clipboard").checked }));
 $("file").addEventListener("change", () => store({ file: $("file").checked }));
+$("subfolder").addEventListener("change", () => store({ subfolder: $("subfolder").checked }));
+// Chrome のダウンロード先の設定画面を開く（ここでデスクトップを選べる）
+$("openDl").addEventListener("click", () => chrome.tabs.create({ url: "chrome://settings/downloads" }));
 // 「保存のたびに場所を選ぶ」：オフに戻したら、選んだフォルダがあればそれ、無ければダウンロードへ
 $("ask").addEventListener("change", async () => {
   if ($("ask").checked) store({ saveMode: "ask" });

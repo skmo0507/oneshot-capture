@@ -118,5 +118,17 @@
   },
   "optFormatBoth": {
     "message": "PNGとPDFの両方"
+  },
+  "optSubfolder": {
+    "message": "ダウンロード先の中に「TabSnap」フォルダを作って保存する"
+  },
+  "optDownloadsRoot": {
+    "message": "ダウンロード先（Chromeの設定の場所）"
+  },
+  "optDesktopTip": {
+    "message": "オフにして、Chromeのダウンロード先をデスクトップにすると、撮るたびにデスクトップへ直接保存されます。"
+  },
+  "optOpenDlSettings": {
+    "message": "Chromeのダウンロード先を変える"
   }
 }
