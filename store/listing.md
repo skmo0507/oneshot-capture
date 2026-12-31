@@ -17,7 +17,7 @@
 | 公式URL / ホームページ | https://skmo0507.github.io/oneshot-capture/ |
 | サポートURL | https://github.com/skmo0507/oneshot-capture/issues |
 | プライバシーポリシーURL | https://skmo0507.github.io/oneshot-capture/privacy.html |
-| 公開範囲 | 公開（Public） |
+| 公開範囲 | 限定公開（Unlisted）。運営者の決定（2026-12-13）。広く公開するときに「公開」へ変える |
 | 料金 | 無料 |
 | 成人向けコンテンツ | なし |
 
@@ -40,8 +40,8 @@ Chromeの今のタブを、1アクションでスクリーンショット。
 撮った瞬間、クリップボードとPNGファイルに同時保存します。
 
 ■ 撮り方は3通り、どれも1アクション
-・ツールバーのボタン → メニューで「表示範囲」「ページ全体」を選択（キー 1 / 2 でもOK）
-・右クリック → 「スクショ：表示範囲」「スクショ：ページ全体」
+・ツールバーのボタン → メニューで「表示範囲」「ページ全体」を「範囲を選ぶ」を選択（キー 1 / 2 / 3 でもOK）
+・右クリック → 「スクショ：表示範囲」「スクショ：ページ全体」「スクショ：範囲を選ぶ」
 ・ショートカット → Alt+Shift+S（表示範囲）／ Alt+Shift+F（ページ全体）／ Alt+Shift+A（範囲を選ぶ）
 ・範囲を選んで撮る：ドラッグで選んだ部分だけを保存
 
@@ -75,16 +75,17 @@ https://github.com/skmo0507/oneshot-capture
 Screenshot the current Chrome tab in one action — saved to your clipboard and a PNG file at the same time.
 
 ■ Three ways, each takes one action
-• Toolbar button → pick "Visible area" or "Full page" from the menu (or press 1 / 2)
-• Right-click → "Screenshot: visible area" / "Screenshot: full page"
-• Shortcuts → Alt+Shift+S (visible area) / Alt+Shift+F (full page)
+• Toolbar button → pick "Visible area", "Full page" or "Select area" from the menu (or press 1 / 2 / 3)
+• Right-click → "Screenshot: visible area" / "Screenshot: full page" / "Screenshot: select area"
+• Shortcuts → Alt+Shift+S (visible area) / Alt+Shift+F (full page) / Alt+Shift+A (select area)
+• Select area: drag to capture just the part you need
 
 ■ Features
-• Clipboard + PNG at once: paste right away and keep the file
+• Clipboard + PNG at once: paste right away and keep the file (PDF, or both PNG and PDF, can be chosen in the settings)
 • Smart file names: "SiteName_date-time.png" — no more "download (12).png"
 • No dialogs: no editor, no confirmation. A small badge shows the result
 • Full page: scrolls and stitches long pages into one image without repeating sticky headers
-• Save anywhere: pick any folder on your PC (e.g. Desktop) and save directly to it
+• Save where you like: pick a folder on your PC, or choose the location every time
 • Customizable: toolbar button behavior (menu / instant), clipboard/file on/off, shortcuts
 
 ■ 100% local, no ads
@@ -108,16 +109,16 @@ Bug reports and requests: GitHub Issues.
 
 ### 単一用途の説明（Single purpose）
 ```
-ja: 表示中のタブのスクリーンショット（表示範囲またはページ全体）を撮影し、クリップボードとPNGファイルに保存すること。
-en: Take a screenshot of the current tab (visible area or full page) and save it to the clipboard and a PNG file.
+ja: 表示中のタブのスクリーンショット（表示範囲、ページ全体、または選んだ範囲）を撮影し、クリップボードとファイル（PNG／PDF）に保存すること。
+en: Take a screenshot of the current tab (visible area, full page, or a selected area) and save it to the clipboard and a file (PNG or PDF).
 ```
 
 ### 権限が必要な理由（Permission justification）
 | 権限 | 記入例（英語で提出するのがおすすめ） |
 |---|---|
 | activeTab | Used to capture a screenshot of the tab the user explicitly acted on (toolbar button, context menu item, or keyboard shortcut). No access is requested for any other tab or site. |
-| scripting | Injected only into the tab the user acted on, to (1) scroll the page and temporarily hide fixed headers for full-page capture, then restore the page, (2) write the screenshot to the clipboard, and (3) read the page's og:site_name to name the file. |
-| downloads | Saves the screenshot as a PNG file in the user's Downloads folder with a descriptive file name (site name + date/time). While (and only while) a screenshot is being saved, an onDeterminingFilename listener re-applies that file name to the extension's own download so it is not replaced with a generic name; any other download passes through unchanged and nothing about it is stored or sent. The listener is removed as soon as the save finishes. |
+| scripting | Injected only into the tab the user acted on, to (1) scroll the page and temporarily hide fixed headers for full-page capture, then restore the page, (2) show the overlay for selecting an area, (3) write the screenshot to the clipboard, and (4) read the page's og:site_name to name the file. |
+| downloads | Saves the screenshot as a PNG or PDF file in the user's Downloads folder with a descriptive file name (site name + date/time). While (and only while) a screenshot is being saved, an onDeterminingFilename listener re-applies that file name to the extension's own download so it is not replaced with a generic name; any other download passes through unchanged and nothing about it is stored or sent. The listener is removed as soon as the save finishes. |
 | downloads.ui | Temporarily hides the download bubble while a screenshot is being saved, so capturing does not show a dialog every time. It is re-enabled as soon as the save finishes. |
 | contextMenus | Adds "Screenshot: visible area", "Screenshot: full page" and "Screenshot: select area" to the right-click menu. |
 | storage | Stores the user's settings (toolbar button behavior, save location, folder name, clipboard/file on/off). |
@@ -139,7 +140,7 @@ en: Take a screenshot of the current tab (visible area or full page) and save it
 ```
 No login or setup is required.
 1. Open any https page (e.g. https://example.com).
-2. Click the toolbar icon and choose "Visible area" or "Full page" (or press Alt+Shift+S / Alt+Shift+F, or use the right-click menu).
+2. Click the toolbar icon and choose "Visible area", "Full page" or "Select area" (or press Alt+Shift+S / Alt+Shift+F / Alt+Shift+A, or use the right-click menu).
 3. A PNG is saved to Downloads/TabSnap/ and the image is copied to the clipboard. A ✓ badge appears on the icon.
 The extension makes no network requests.
 ```

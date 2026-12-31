@@ -17,7 +17,7 @@
 |---|---|
 | activeTab | ボタン・右クリック・ショートカットで操作したタブだけを撮影するため |
 | scripting | ページ全体撮影時のスクロール、クリップボードへのコピー、サイト名の取得のため（操作したタブのみ） |
-| downloads | 画像をPNGファイルとして保存し、ファイル名を指定するため（保存している間だけ、この拡張機能の保存ファイルの名前を指定し直します。ほかのダウンロードは変更せず、記録・送信もしません） |
+| downloads | 画像をファイル（PNG／PDF）として保存し、ファイル名を指定するため（保存している間だけ、この拡張機能の保存ファイルの名前を指定し直します。ほかのダウンロードは変更せず、記録・送信もしません） |
 | downloads.ui | 保存のたびにダウンロード表示が出ないようにするため |
 | contextMenus | 右クリックメニューに撮影項目を追加するため |
 | storage | 設定を保存するため |
@@ -42,7 +42,7 @@ OneShot Capture ("the extension") **does not collect or transmit any personal in
 |---|---|
 | activeTab | Capture only the tab you acted on (button, context menu, or shortcut) |
 | scripting | Scroll for full-page capture, copy to clipboard, and read the site name — only in the tab you acted on |
-| downloads | Save the image as a PNG file with a meaningful name (only while saving, the extension re-applies the name to its own file; other downloads pass through unchanged and are never stored or sent) |
+| downloads | Save the image as a PNG or PDF file with a meaningful name (only while saving, the extension re-applies the name to its own file; other downloads pass through unchanged and are never stored or sent) |
 | downloads.ui | Avoid showing the download bubble on every capture |
 | contextMenus | Add capture items to the right-click menu |
 | storage | Save your settings |
