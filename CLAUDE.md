@@ -1,5 +1,7 @@
 # oneshot-capture
 
+Chrome 拡張「タブスナップ（OneShot Capture）」。**進み具合・次にやることは [`docs/STATUS.md`](docs/STATUS.md)**。作業の区切りごとに書き直す。返事はすべて日本語で書く。
+
 ## マージのルール
 〔ユーザー決定 2026-12-05〕このリポジトリの段階：1
 このファイルや inbox の `開発の品質の決まり.md` のほかの記述（「マージは運営者」「main に直接 push しない」「PR → automerge」など）と食い違うときは、この節を優先する。
