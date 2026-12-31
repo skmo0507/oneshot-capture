@@ -119,8 +119,9 @@ en: Take a screenshot of the current tab (visible area or full page) and save it
 | scripting | Injected only into the tab the user acted on, to (1) scroll the page and temporarily hide fixed headers for full-page capture, then restore the page, (2) write the screenshot to the clipboard, and (3) read the page's og:site_name to name the file. |
 | downloads | Saves the screenshot as a PNG file in the user's Downloads folder with a descriptive file name (site name + date/time). While (and only while) a screenshot is being saved, an onDeterminingFilename listener re-applies that file name to the extension's own download so it is not replaced with a generic name; any other download passes through unchanged and nothing about it is stored or sent. The listener is removed as soon as the save finishes. |
 | downloads.ui | Temporarily hides the download bubble while a screenshot is being saved, so capturing does not show a dialog every time. It is re-enabled as soon as the save finishes. |
-| contextMenus | Adds "Screenshot: visible area" and "Screenshot: full page" to the right-click menu. |
+| contextMenus | Adds "Screenshot: visible area", "Screenshot: full page" and "Screenshot: select area" to the right-click menu. |
 | storage | Stores the user's settings (toolbar button behavior, save location, folder name, clipboard/file on/off). |
+| clipboardWrite | Copies the screenshot the user just took to the clipboard, which is the core function of the extension. Without it, Chrome shows a clipboard permission prompt on every site when the capture is started from the toolbar menu or a keyboard shortcut. The extension only writes; it never reads the clipboard. |
 | （権限不要）File System Access | If the user picks a save folder with the folder picker, its handle is kept locally in IndexedDB and used only to write screenshots there. No manifest permission is required. |
 | ホスト権限 | なし（使用していません） |
 | リモートコード | No, I am not using remote code.（使用していない） |

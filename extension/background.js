@@ -515,6 +515,8 @@ function waitDownload(id, ms = 15000) {
 }
 
 // ---------- クリップボード ----------
+// clipboardWrite 権限が必要：無いと、直前にページをクリックしていない限り（メニューやショートカットからの撮影）、
+// Chrome がサイトごとに許可の確認を出し、答えるまでコピーされない。
 async function copyToClipboard(tabId, dataUrl) {
   const [{ result }] = await chrome.scripting.executeScript({
     target: { tabId },

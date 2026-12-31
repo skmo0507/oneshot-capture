@@ -21,6 +21,7 @@
 | downloads.ui | 保存のたびにダウンロード表示が出ないようにするため |
 | contextMenus | 右クリックメニューに撮影項目を追加するため |
 | storage | 設定を保存するため |
+| clipboardWrite | 撮影した画像をクリップボードにコピーするため（書き込みだけ。クリップボードの中身を読み取ることはありません） |
 
 ソースコードはすべて公開しています： https://github.com/skmo0507/oneshot-capture
 
@@ -45,6 +46,7 @@ OneShot Capture ("the extension") **does not collect or transmit any personal in
 | downloads.ui | Avoid showing the download bubble on every capture |
 | contextMenus | Add capture items to the right-click menu |
 | storage | Save your settings |
+| clipboardWrite | Copy the screenshot to your clipboard (write only; the extension never reads your clipboard) |
 
 Source code: https://github.com/skmo0507/oneshot-capture
 
