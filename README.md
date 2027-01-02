@@ -27,7 +27,7 @@ Chromeの今のタブを、1アクションでスクリーンショット。<br>
 （Macは `Option` + `Shift` + `S` / `F`。他の拡張機能とキーが重なると自動では割り当てられないので、その場合は `chrome://extensions/shortcuts` で設定してください）
 
 - **クリップボードとPNGに同時保存**：撮ったらすぐLINE・Slack・資料に貼り付けられて、ファイルも残る
-- **PDFでも保存**：設定で PNG／PDF／両方 を選べます（クリップボードはいつもPNG。とても長いページはPDFの中で何ページかに分かれます）
+- **文字を選べるPDFでも保存**：設定で PNG／PDF／両方 を選べます。PDFは見た目そのままで、中の文字を選ぶ・検索する・コピーする・AIに読ませることができます（クリップボードはいつもPNG。とても長いページはPDFの中で何ページかに分かれます）
 - **自動ファイル名**：`サイト名_2026-12-04_134700.png`（ページ全体は `_全体` 付き）
 - **保存先は自由**：デスクトップなど、PCの好きなフォルダを選んで直接保存（初期設定は `ダウンロード/TabSnap/`）
 - **確認画面なし**：編集画面もダイアログも出ません。結果はアイコンの小さなマーク（✓ / △ / ×）でわかります
@@ -44,6 +44,23 @@ Chromeの今のタブを、1アクションでスクリーンショット。<br>
 2. Chromeで `chrome://extensions` を開き、右上の「デベロッパーモード」をオン
 3. 「パッケージ化されていない拡張機能を読み込む」→ 解凍した中の **`extension`** フォルダを選択
 4. パズルアイコンからピン留め
+
+**読み込んだフォルダは、移動したり削除したりしないでください。** Chromeは手動で入れた拡張機能を、毎回そのフォルダから読みます。無くなると、アイコンを押したときに「ファイルにアクセスできませんでした（ERR_FILE_NOT_FOUND）」と出ます。
+
+#### うっかり消さない場所に入れる（Mac）
+「ターミナル」に次の1行を貼ると、ふだんFinderに出てこない場所に最新版が入ります。
+
+```
+D="$HOME/Library/Application Support/OneShotCapture"; mkdir -p "$D" && curl -fsSL https://github.com/skmo0507/oneshot-capture/archive/refs/heads/main.tar.gz | tar -xzf - --strip-components=1 -C "$D" && echo OK
+```
+
+`chrome://extensions` の「パッケージ化されていない拡張機能を読み込む」を押し、フォルダを選ぶ画面で `command` + `shift` + `G` を押して、次を貼り付けて開きます。
+
+```
+~/Library/Application Support/OneShotCapture/extension
+```
+
+新しい版にするときは、同じ1行をもう一度貼り、`chrome://extensions` でタブスナップの更新ボタン（↻）を押します。
 
 ## 設定
 拡張機能のアイコンを右クリック →「オプション」。
@@ -67,6 +84,7 @@ Chromeの今のタブを、1アクションでスクリーンショット。<br>
 - PDFビューアなどスクリプトを動かせないページでは、ページ全体を選んでも表示範囲だけを保存します（クリップボードへのコピーもできません）
 - クリップボードへのコピーは https のページ（と localhost）のみ。http のページではPNG保存だけになります
 - ページ全体の撮影は縦方向のみで、横に長いページは画面の幅で切れます。チャットや管理画面のように「ページの中の枠」だけがスクロールする画面では、いちばん大きな枠を自動で見つけて、その中身をつなぎ合わせます（枠が複数あるときは最大の1つだけ。地図のようにスクロールしない画面は表示範囲になります）
+- PDFで選べるのは、ページに文字として書かれている部分だけです。画像の中の文字、別サイトの埋め込みの中、複数行の入力欄、絵として描かれた画面（Googleドキュメントなど）の文字は選べません
 - 極端に長いページは高さ約32,000px（画面倍率込み）で打ち切ります
 - アドレスバーに入力中にショートカットを押すと、クリップボードへのコピーができないことがあります（PNG保存はされます）
 
@@ -100,11 +118,12 @@ scripts/     配布用zipの作成スクリプト
 
 - Automatic file names: `SiteName_2026-12-04_134700.png` (`_full` for full-page)
 - Save to any folder on your PC (e.g. Desktop) via a folder picker — default is `Downloads/TabSnap/`
+- Save as PDF with selectable text (choose PNG / PDF / both in the settings): looks exactly like the page, and the text can be searched, copied, or read by AI tools
 - No editor, no confirmation dialogs — a small badge (✓ / △ / ×) shows the result
 - The toolbar button can be set to show a menu, or to capture instantly
 
 **Install:** Chrome Web Store (coming soon), or click **Code → Download ZIP**, unzip, and load the **`extension`** folder at `chrome://extensions` with Developer mode on.
 
-**Limitations:** `chrome://` pages and the Chrome Web Store can't be captured. On pages where scripts can't run (e.g. the PDF viewer), "full page" falls back to the visible area and clipboard copy is unavailable. Clipboard copy works on https pages only. Full-page capture is vertical only and wide pages are cut at the window width. On apps that scroll inside an inner panel (chats, dashboards), the largest scrolling panel is detected and its whole content is stitched; and very long pages are cut at about 32,000 px (including screen scaling).
+**Limitations:** `chrome://` pages and the Chrome Web Store can't be captured. On pages where scripts can't run (e.g. the PDF viewer), "full page" falls back to the visible area and clipboard copy is unavailable. Clipboard copy works on https pages only. In PDFs, text inside images, cross-site embeds, multi-line input boxes and canvas-drawn apps (e.g. Google Docs) is not selectable. Full-page capture is vertical only and wide pages are cut at the window width. On apps that scroll inside an inner panel (chats, dashboards), the largest scrolling panel is detected and its whole content is stitched; and very long pages are cut at about 32,000 px (including screen scaling).
 
 [Privacy Policy](PRIVACY.md) · [MIT License](LICENSE) © 2026 KT

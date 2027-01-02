@@ -47,6 +47,7 @@ Chromeの今のタブを、1アクションでスクリーンショット。
 
 ■ 特長
 ・クリップボードとPNGに同時保存：すぐ貼り付けられて、ファイルも残る（設定でPDF、PNGとPDFの両方も選べる）
+・文字を選べるPDF：見た目はそのまま、中の文字を検索・コピーしたり、AIに読ませたりできる
 ・自動ファイル名：「サイト名_日時.png」で保存。「ダウンロード (12).png」問題とお別れ
 ・確認画面なし：編集画面もダイアログも出ません。結果はアイコンの小さなマークでわかります
 ・ページ全体もOK：自動でスクロールして1枚に。固定ヘッダーの重複も防ぎ、チャット画面や管理画面のような中の枠・埋め込みページのスクロールにも対応
@@ -82,6 +83,7 @@ Screenshot the current Chrome tab in one action — saved to your clipboard and 
 
 ■ Features
 • Clipboard + PNG at once: paste right away and keep the file (PDF, or both PNG and PDF, can be chosen in the settings)
+• PDF with selectable text: looks exactly like the page, and the text can be searched, copied, or read by AI tools
 • Smart file names: "SiteName_date-time.png" — no more "download (12).png"
 • No dialogs: no editor, no confirmation. A small badge shows the result
 • Full page: scrolls and stitches long pages into one image without repeating sticky headers
@@ -117,7 +119,7 @@ en: Take a screenshot of the current tab (visible area, full page, or a selected
 | 権限 | 記入例（英語で提出するのがおすすめ） |
 |---|---|
 | activeTab | Used to capture a screenshot of the tab the user explicitly acted on (toolbar button, context menu item, or keyboard shortcut). No access is requested for any other tab or site. |
-| scripting | Injected only into the tab the user acted on, to (1) scroll the page and temporarily hide fixed headers for full-page capture, then restore the page, (2) show the overlay for selecting an area, (3) write the screenshot to the clipboard, and (4) read the page's og:site_name to name the file. |
+| scripting | Injected only into the tab the user acted on, to (1) scroll the page and temporarily hide fixed headers for full-page capture, then restore the page, (2) show the overlay for selecting an area, (3) write the screenshot to the clipboard, (4) read the page's og:site_name to name the file, and (5) only when saving as PDF, read the text visible in the captured area (password fields excluded) and write it into the local PDF file as selectable text. Nothing is sent anywhere. |
 | downloads | Saves the screenshot as a PNG or PDF file in the user's Downloads folder with a descriptive file name (site name + date/time). While (and only while) a screenshot is being saved, an onDeterminingFilename listener re-applies that file name to the extension's own download so it is not replaced with a generic name; any other download passes through unchanged and nothing about it is stored or sent. The listener is removed as soon as the save finishes. |
 | downloads.ui | Temporarily hides the download bubble while a screenshot is being saved, so capturing does not show a dialog every time. It is re-enabled as soon as the save finishes. |
 | contextMenus | Adds "Screenshot: visible area", "Screenshot: full page" and "Screenshot: select area" to the right-click menu. |

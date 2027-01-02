@@ -15,6 +15,7 @@ h1{font-size:26px}h2{margin-top:40px;border-top:1px solid #eee;padding-top:24px}
 <li>「好きなフォルダ」を保存先に選んだ場合、そのフォルダへの書き込み権限（フォルダの参照情報）はお使いのブラウザ内（IndexedDB）にだけ保存され、外部には送信されません。本拡張機能が読み書きするのは、選ばれたフォルダへの画像の保存と、同じ名前のファイルがあるかの確認だけです。</li>
 <li>保存される設定（ボタンの動作、保存先、保存フォルダ名、保存先のオン・オフ）は、Chromeの拡張機能用ストレージに保存されます。Chromeの同期を有効にしている場合は、Google アカウントを通じてお使いの他のパソコンと同期されることがあります。開発者がこの設定を見ることはできません。</li>
 <li>ページの名前（<code>og:site_name</code>）とアドレスは、ファイル名を付けるためにその場で読み取るだけで、記録・送信はしません。</li>
+<li>PDF で保存するときだけ、撮影した範囲に見えている文字（パスワード欄は除く）を読み取り、選べる文字として PDF ファイルの中に書き込みます。文字が入るのはお使いのパソコンに保存される PDF だけで、ほかには記録・送信しません。</li>
 </ul>
 <h3>権限の使い道</h3>
 <table>
@@ -31,7 +32,7 @@ h1{font-size:26px}h2{margin-top:40px;border-top:1px solid #eee;padding-top:24px}
 </tr>
 <tr>
 <td>scripting</td>
-<td>ページ全体撮影時のスクロール、クリップボードへのコピー、サイト名の取得のため（操作したタブのみ）</td>
+<td>ページ全体撮影時のスクロール、クリップボードへのコピー、サイト名の取得、PDF に入れる文字の読み取りのため（操作したタブのみ）</td>
 </tr>
 <tr>
 <td>downloads</td>
@@ -65,6 +66,7 @@ h1{font-size:26px}h2{margin-top:40px;border-top:1px solid #eee;padding-top:24px}
 <li>If you choose "Any folder" as the save location, the access handle for that folder is kept only in your browser (IndexedDB) and is never sent anywhere. The extension only writes images to that folder and checks whether a file with the same name already exists.</li>
 <li>Your settings (button behavior, save location, folder name, save targets) are stored in Chrome's extension storage. If Chrome Sync is on, they may sync across your own devices through your Google account. The developer cannot see them.</li>
 <li>The page's site name (<code>og:site_name</code>) and address are read only at capture time to build the file name, and are never stored or sent anywhere.</li>
+<li>Only when you save as PDF, the extension reads the text visible in the captured area (password fields excluded) and writes it into the PDF file as selectable text. It goes only into the PDF saved on your computer and is never stored elsewhere or sent anywhere.</li>
 </ul>
 <h3>How permissions are used</h3>
 <table>
@@ -81,7 +83,7 @@ h1{font-size:26px}h2{margin-top:40px;border-top:1px solid #eee;padding-top:24px}
 </tr>
 <tr>
 <td>scripting</td>
-<td>Scroll for full-page capture, copy to clipboard, and read the site name — only in the tab you acted on</td>
+<td>Scroll for full-page capture, copy to clipboard, read the site name, and read the visible text for PDFs — only in the tab you acted on</td>
 </tr>
 <tr>
 <td>downloads</td>

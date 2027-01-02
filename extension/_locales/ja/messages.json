@@ -116,6 +116,9 @@
   "optFormat": {
     "message": "保存する形式（クリップボードはいつもPNG）"
   },
+  "optFormatPdf": {
+    "message": "PDF（文字を選べる）"
+  },
   "optFormatBoth": {
     "message": "PNGとPDFの両方"
   },

@@ -116,6 +116,9 @@
   "optFormat": {
     "message": "File format (clipboard is always PNG)"
   },
+  "optFormatPdf": {
+    "message": "PDF (selectable text)"
+  },
   "optFormatBoth": {
     "message": "Both PNG and PDF"
   },

@@ -1,10 +1,10 @@
 // タブスナップ / OneShot Capture
 // - 表示範囲 / ページ全体を撮影
-// - クリップボード(PNG)とファイル(PNG)へ同時保存
+// - クリップボード(PNG)とファイル(PNG／文字を選べるPDF)へ同時保存
 // - ファイル名：サイト名_日時(_全体).png
 // - 処理はすべてブラウザ内で完結。外部への通信は一切ありません。
 
-importScripts("folder.js");
+importScripts("folder.js", "pagetext.js", "pdf.js");
 
 const DEFAULTS = { buttonMode: "menu", saveMode: "downloads", format: "png", subfolder: true, clipboard: true, file: true };
 const DOWNLOADS_SUBFOLDER = "TabSnap"; // 初期の保存場所：ダウンロード › TabSnap
@@ -75,10 +75,11 @@ async function run(tab, mode, delayMs = 0, opts = {}) {
     if (delayMs) await sleep(delayMs); // ポップアップが閉じるのを待つ
     const s = await settings();
     // 固まったページなどで永久に待ち続けないよう、全体に制限時間を設ける
-    const job = mode === "full" ? captureFull(tab)
-      : mode === "area" ? captureArea(tab)
-      : captureVisible(tab).then((png) => ({ png, partial: false }));
-    const { png, partial, cancelled, dpr } = await withTimeout(job, mode === "area" ? 180000 : 120000);
+    const wantText = s.file && (s.format === "pdf" || s.format === "both"); // 文字は PDF に入れるときだけ読む
+    const job = mode === "full" ? captureFull(tab, wantText)
+      : mode === "area" ? captureArea(tab, wantText)
+      : captureVisibleWithText(tab, wantText);
+    const { png, partial, cancelled, dpr, lines } = await withTimeout(job, mode === "area" ? 180000 : 120000);
     if (cancelled) { badge(tab.id, "", "#555"); return; } // 範囲選択をやめた
     const siteName = await withTimeout(getSiteName(tab), 5000).catch(() => "page");
 
@@ -89,7 +90,7 @@ async function run(tab, mode, delayMs = 0, opts = {}) {
       const formats = s.format === "pdf" ? ["pdf"] : s.format === "both" ? ["png", "pdf"] : ["png"];
       for (const fmt of formats) {
         jobs.push(withTimeout((async () => {
-          const dataUrl = fmt === "pdf" ? await pngToPdfDataUrl(png, dpr || null, tab.width) : png;
+          const dataUrl = fmt === "pdf" ? await pngToPdfDataUrl(png, dpr || null, tab.width, lines) : png;
           const filename = (dir) => buildFilename(dir, siteName, mode, fmt);
           if (s.saveMode === "folder") {
             // 選んだフォルダに直接保存。許可が切れていたらダウンロードフォルダに保存して△で知らせる
@@ -146,7 +147,30 @@ function captureVisible(tab) {
   return rateLimitedCapture(tab.windowId);
 }
 
-async function captureFull(tab) {
+// 表示範囲。PDF のときは、撮った直後に、見えている文字と位置も読み取る
+async function captureVisibleWithText(tab, wantText) {
+  const png = await captureVisible(tab);
+  if (!wantText) return { png, partial: false };
+  const view = await collectText(tab.id, null, true);
+  if (!view) return { png, partial: false };
+  const bmp = await createImageBitmap(dataUrlToBlob(png));
+  const dpr = bmp.width / view.viewW;
+  bmp.close();
+  return { png, partial: false, dpr, lines: view.lines };
+}
+
+// ページの文字を読み取る（pagetext.js）。失敗しても撮影は続ける（文字の選べない PDF になるだけ）
+async function collectText(tabId, regions, finish) {
+  try {
+    const job = chrome.scripting.executeScript({ target: { tabId }, func: pageCollectText, args: [regions, finish] });
+    return (await withTimeout(job, 10000))[0].result;
+  } catch (e) {
+    console.warn("TabSnap: text", e);
+    return null;
+  }
+}
+
+async function captureFull(tab, wantText) {
   const target = { tabId: tab.id };
   let m;
   try {
@@ -162,8 +186,9 @@ async function captureFull(tab) {
   const inner = m.mode === "inner";
   const maxScroll = inner ? m.maxScroll : null;
 
-  let canvas, ctx, height, scale;
+  let canvas, ctx, height, scale, lines;
   try {
+    let covered = 0; // ここまで撮り終えた（出力画像での y。画面の px）。文字を二重に拾わないために使う
     let y = 0;
     let lastY = -1;
     while (true) {
@@ -176,6 +201,10 @@ async function captureFull(tab) {
       const current = await chrome.tabs.get(tab.id);
       if (!current.active) throw new Error("tab switched during capture");
       const url = await rateLimitedCapture(tab.windowId);
+      if (wantText) {
+        await collectText(tab.id, textRegions(m, actualY, covered, lastY < 0), false);
+        covered = actualY + (inner ? m.rect.bottom : m.viewH);
+      }
       const bmp = await createImageBitmap(dataUrlToBlob(url));
       if (!canvas) {
         scale = bmp.width / m.viewW;
@@ -215,74 +244,30 @@ async function captureFull(tab) {
       if (inner ? actualY >= maxScroll : actualY + m.viewH >= m.totalH) break; // 最後まで撮った
       y = actualY + (inner ? Math.max(1, m.rect.bottom - m.rect.top - 2 * INNER_OVERLAP) : m.viewH);
     }
+    if (wantText) lines = (await collectText(tab.id, [], true))?.lines;
   } finally {
     await chrome.scripting.executeScript({ target, func: pageRestore }).catch(() => {});
   }
-  return { png: await blobToDataUrl(await canvas.convertToBlob({ type: "image/png" })), partial: false, dpr: scale };
+  return { png: await blobToDataUrl(await canvas.convertToBlob({ type: "image/png" })), partial: false, dpr: scale, lines };
 }
 
-// ---------- PDF ----------
-// PNG を PDF にする（外部の部品を使わず、ブラウザの中だけで作る）。
-// 縦に長い画像は、PDF の1ページの上限（約5m＝14400pt）を超えないよう、何ページかに分ける。
-// dpr：画面の拡大率（Retina なら 2）。分からないときは、画像の幅と画面の幅（cssWidth）から求める
-async function pngToPdfDataUrl(pngDataUrl, dpr, cssWidth) {
-  const bmp = await createImageBitmap(dataUrlToBlob(pngDataUrl));
-  if (!dpr) dpr = cssWidth ? Math.max(1, bmp.width / cssWidth) : 1;
-  const ptPerPx = 0.75 / dpr;                         // 画面の 1px（CSS）＝ 0.75pt
-  const maxSlicePx = Math.floor(14000 / ptPerPx);     // 1ページに入れる高さ（画像の px）
-  const pages = [];
-  for (let y = 0; y < bmp.height; y += maxSlicePx) {
-    const h = Math.min(maxSlicePx, bmp.height - y);
-    const c = new OffscreenCanvas(bmp.width, h);
-    const ctx = c.getContext("2d");
-    ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, bmp.width, h); // JPEG は透明を持てないので白で埋める
-    ctx.drawImage(bmp, 0, y, bmp.width, h, 0, 0, bmp.width, h);
-    const jpg = new Uint8Array(await (await c.convertToBlob({ type: "image/jpeg", quality: 0.92 })).arrayBuffer());
-    pages.push({ jpg, w: bmp.width, h });
+// ページ全体を撮るとき、この1枚から文字を拾う範囲（画面座標）。dy を足すと出力画像での位置になる。
+// 画像のつなぎ方（captureFull）と同じ分け方にして、文字と画像がずれないようにする
+function textRegions(m, scrollY, covered, first) {
+  if (m.mode !== "inner") return [{ l: 0, r: m.viewW, t: Math.max(0, covered - scrollY), b: m.viewH, dx: 0, dy: scrollY }];
+  const p = m.rect;
+  const regions = [{ l: p.left, r: p.right, t: first ? p.top : Math.max(p.top, covered - scrollY), b: p.bottom, dx: 0, dy: scrollY }];
+  if (first) { // 1枚目は枠の上と左右も写る
+    regions.push({ l: 0, r: m.viewW, t: 0, b: p.top, dx: 0, dy: 0 },
+                 { l: 0, r: p.left, t: p.top, b: m.viewH, dx: 0, dy: 0 },
+                 { l: p.right, r: m.viewW, t: p.top, b: m.viewH, dx: 0, dy: 0 });
   }
-  bmp.close();
-
-  const enc = new TextEncoder();
-  const parts = [];
-  let length = 0;
-  const offsets = [];
-  const push = (data) => { const b = typeof data === "string" ? enc.encode(data) : data; parts.push(b); length += b.length; };
-  const obj = (n, body) => { offsets[n] = length; push(`${n} 0 obj\n`); body(); push("\nendobj\n"); };
-
-  push("%PDF-1.4\n%\xE2\xE3\xCF\xD3\n");
-  // 1: カタログ、2: ページの一覧、そのあと 1ページにつき 3つ（ページ・中身・画像）
-  const pageIds = pages.map((_, i) => 3 + i * 3);
-  obj(1, () => push("<< /Type /Catalog /Pages 2 0 R >>"));
-  obj(2, () => push(`<< /Type /Pages /Kids [${pageIds.map((id) => id + " 0 R").join(" ")}] /Count ${pages.length} >>`));
-  pages.forEach((pg, i) => {
-    const id = pageIds[i];
-    const W = (pg.w * ptPerPx).toFixed(2), H = (pg.h * ptPerPx).toFixed(2);
-    const content = `q ${W} 0 0 ${H} 0 0 cm /Im0 Do Q`;
-    obj(id, () => push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /XObject << /Im0 ${id + 2} 0 R >> >> /Contents ${id + 1} 0 R >>`));
-    obj(id + 1, () => push(`<< /Length ${content.length} >>\nstream\n${content}\nendstream`));
-    obj(id + 2, () => {
-      push(`<< /Type /XObject /Subtype /Image /Width ${pg.w} /Height ${pg.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${pg.jpg.length} >>\nstream\n`);
-      push(pg.jpg);
-      push("\nendstream");
-    });
-  });
-  const total = 3 + pages.length * 3;
-  const xref = length;
-  let table = `xref\n0 ${total}\n0000000000 65535 f \n`;
-  for (let n = 1; n < total; n++) table += String(offsets[n]).padStart(10, "0") + " 00000 n \n";
-  push(table);
-  push(`trailer\n<< /Size ${total} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
-
-  const out = new Uint8Array(length);
-  let pos = 0;
-  for (const b of parts) { out.set(b, pos); pos += b.length; }
-  let bin = "";
-  for (let i = 0; i < out.length; i += 0x8000) bin += String.fromCharCode.apply(null, out.subarray(i, i + 0x8000));
-  return "data:application/pdf;base64," + btoa(bin);
+  if (scrollY >= m.maxScroll) regions.push({ l: p.left, r: p.right, t: p.bottom, b: m.viewH, dx: 0, dy: scrollY }); // 枠より下
+  return regions;
 }
 
 // 範囲を選んで撮る：ページの上でドラッグしてもらい、その部分だけを切り出す
-async function captureArea(tab) {
+async function captureArea(tab, wantText) {
   let rect;
   try {
     [{ result: rect }] = await chrome.scripting.executeScript({
@@ -294,6 +279,8 @@ async function captureArea(tab) {
   }
   if (!rect) return { cancelled: true };
   const url = await captureVisible(tab);
+  const text = wantText
+    ? await collectText(tab.id, [{ l: rect.x, r: rect.x + rect.w, t: rect.y, b: rect.y + rect.h, dx: -rect.x, dy: -rect.y }], true) : null;
   const bmp = await createImageBitmap(dataUrlToBlob(url));
   const scale = bmp.width / rect.viewW;
   const sx = Math.max(0, Math.round(rect.x * scale)), sy = Math.max(0, Math.round(rect.y * scale));
@@ -301,7 +288,7 @@ async function captureArea(tab) {
   const canvas = new OffscreenCanvas(sw, sh);
   canvas.getContext("2d").drawImage(bmp, sx, sy, sw, sh, 0, 0, sw, sh);
   bmp.close();
-  return { png: await blobToDataUrl(await canvas.convertToBlob({ type: "image/png" })), partial: false, dpr: scale };
+  return { png: await blobToDataUrl(await canvas.convertToBlob({ type: "image/png" })), partial: false, dpr: scale, lines: text?.lines };
 }
 
 // ページの上に半透明の膜を出し、ドラッグで範囲を選んでもらう（Esc でやめる）
@@ -478,25 +465,28 @@ function pageRestore() {
 // ---------- ファイル保存 ----------
 let uiHolds = 0; // 保存中の件数。0 になったらダウンロード表示を元に戻す
 
+// 他の拡張機能などにファイル名を「download」等へ変えられないよう、保存している間だけ
+// この拡張機能のダウンロードにこちらの名前を指定し直す。他のダウンロードには何もしない。
+// Chrome はこの受け口を1つしか登録させないので、PNG と PDF を同時に保存するときも1つを共有する。
+const savingNames = new Map(); // 保存中のファイル：URL → ファイル名
+function nameKeeper(item, suggest) {
+  const filename = item.byExtensionId === chrome.runtime.id && (savingNames.get(item.url) || savingNames.get(item.finalUrl));
+  if (filename) suggest({ filename, conflictAction: "uniquify" });
+  else suggest();
+}
+
 async function saveFile(dataUrl, filename, opts = {}) {
   const ui = chrome.downloads.setUiOptions;
   if (ui && ++uiHolds === 1) await ui({ enabled: false }).catch(() => {});
 
-  // 他の拡張機能などにファイル名を「download」等へ変えられないよう、保存している間だけ
-  // この拡張機能のダウンロードにこちらの名前を指定し直す。他のダウンロードには何もしない。
-  const nameKeeper = (item, suggest) => {
-    if (item.byExtensionId === chrome.runtime.id && (item.url === dataUrl || item.finalUrl === dataUrl)) {
-      suggest({ filename, conflictAction: "uniquify" });
-    } else {
-      suggest();
-    }
-  };
-  chrome.downloads.onDeterminingFilename.addListener(nameKeeper);
+  savingNames.set(dataUrl, filename);
+  if (!chrome.downloads.onDeterminingFilename.hasListener(nameKeeper)) chrome.downloads.onDeterminingFilename.addListener(nameKeeper);
   try {
     const id = await chrome.downloads.download({ url: dataUrl, filename, saveAs: !!opts.saveAs, conflictAction: "uniquify" });
     await waitDownload(id, opts.saveAs ? 600000 : 15000); // 保存画面で選んでいる間は長めに待つ
   } finally {
-    chrome.downloads.onDeterminingFilename.removeListener(nameKeeper);
+    savingNames.delete(dataUrl);
+    if (!savingNames.size) chrome.downloads.onDeterminingFilename.removeListener(nameKeeper);
     if (ui) setTimeout(() => { if (--uiHolds === 0) ui({ enabled: true }).catch(() => {}); }, 800);
   }
 }
