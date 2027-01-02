@@ -64,7 +64,7 @@ https://github.com/skmo0507/oneshot-capture
 ・chrome:// のページとChromeウェブストアはChromeの仕様で撮影できません
 ・PDFビューアなどでは、ページ全体を選んでも表示範囲のみの保存になります
 ・クリップボードへのコピーは https のページのみです（http のページではPNG保存のみ）
-・ページ全体の撮影は縦方向のみです。チャットや管理画面のように中の枠だけがスクロールする画面では、いちばん大きな枠の中身をつなぎ合わせます。とても長いページは高さ約32,000pxで打ち切ります
+・ページ全体の撮影は縦方向のみです。チャットや管理画面のように中の枠だけがスクロールする画面では、いちばん大きな枠の中身をつなぎ合わせます。とても長いページは、PNGは何枚かに分けて（クリップボードには1枚目だけ）、PDFは1つのファイルで最後まで保存します
 ・Macのショートカットは Option+Shift+S / F です
 
 不具合・ご要望はGitHubのIssuesへお寄せください。
@@ -99,7 +99,7 @@ Open source on GitHub: https://github.com/skmo0507/oneshot-capture
 • chrome:// pages and the Chrome Web Store cannot be captured (Chrome restriction)
 • On the PDF viewer and similar pages, "full page" saves the visible area only
 • Clipboard copy works on https pages only (http pages: PNG file only)
-• Full-page capture is vertical only; on chat apps and dashboards that scroll inside a panel, the largest panel's whole content is stitched. Very long pages stop at about 32,000 px
+• Full-page capture is vertical only; on chat apps and dashboards that scroll inside a panel, the largest panel's whole content is stitched. Very long pages are saved as several PNG files (only the first goes to the clipboard) or as one multi-page PDF
 • On Mac, the shortcuts are Option+Shift+S / F
 
 Bug reports and requests: GitHub Issues.

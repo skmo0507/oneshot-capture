@@ -5,32 +5,40 @@
 const BLANK_FONT = "AAEAAAAKAIAAAwAgT1MvMkUARaQAAAEoAAAAYGNtYXAADABzAAABkAAAADRnbHlmAAAAAAAAAcwAAAABaGVhZC3KNOAAAACsAAAANmhoZWEDIgMiAAAA5AAAACRobXR4A+gAAAAAAYgAAAAGbG9jYQAAAAAAAAHEAAAABm1heHAAAwACAAABCAAAACBuYW1lA6wQagAAAdAAAABQcG9zdAADAAAAAAIgAAAAIAABAAAAAQAAqnOAPl8PPPUAAwPoAAAAAOdZ+gAAAAAA51n6AAAAAAAAAAAAAAAAAwACAAAAAAAAAAEAAAMg/zgAAAPoAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAEAAAACAAAAAAAAAAAAAgAAAAAAAAAAAAAAAAAAAAAAAwPoAZAABQAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAPz8/PwAAACAAIAMg/zgAAAMgAMgAAAAAAAAAAAAAAAAAAAAgAAAD6AAAAAAAAAAAAAIAAAADAAAAFAADAAEAAAAUAAQAIAAAAAQABAABAAAAIP//AAAAIP///+EAAQAAAAAAAAAAAAAAAAAAAAAAAAADACoAAwABBAkAAQAYAAAAAwABBAkAAgAOABgAAwABBAkABgAYAAAAVABhAGIAUwBuAGEAcABCAGwAYQBuAGsAUgBlAGcAdQBsAGEAcgADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
 
 // 縦に長い画像は、PDF の1ページの上限（約5m＝14400pt）を超えないよう、何ページかに分ける。
+// parts：画像 [{ blob, y, w, h }]。とても長いページは何枚かに分かれていて、y はつなげたときの上端（画像の px）。1枚だけなら blob だけでよい
 // dpr：画面の拡大率（Retina なら 2）。分からないときは、画像の幅と画面の幅（cssWidth）から求める
 // lines：pageCollectText が返した文字（CSS の px）。無ければ画像だけの PDF になる
-async function pngToPdfDataUrl(pngDataUrl, dpr, cssWidth, lines) {
-  const bmp = await createImageBitmap(dataUrlToBlob(pngDataUrl));
-  if (!dpr) dpr = cssWidth ? Math.max(1, bmp.width / cssWidth) : 1;
+async function partsToPdfDataUrl(parts, dpr, cssWidth, lines = []) {
+  const images = parts.map((p) => ({ ...p }));
+  const open = async (p) => (p.bmp = p.bmp || (await createImageBitmap(p.blob)));
+  if (images.length === 1) { const b = await open(images[0]); Object.assign(images[0], { y: 0, w: b.width, h: b.height }); }
+  const width = images[0].w, height = images.reduce((a, p) => Math.max(a, p.y + p.h), 0);
+  if (!dpr) dpr = cssWidth ? Math.max(1, width / cssWidth) : 1;
   const ptPerPx = 0.75 / dpr;                         // 画面の 1px（CSS）＝ 0.75pt
   const maxSlicePx = Math.floor(14000 / ptPerPx);     // 1ページに入れる高さ（画像の px）
   const font = pdfTextFont();
   const pages = [];
-  for (let y = 0; y < bmp.height; y += maxSlicePx) {
-    const h = Math.min(maxSlicePx, bmp.height - y);
-    const c = new OffscreenCanvas(bmp.width, h);
+  for (let y = 0; y < height;) {
+    const h = y + maxSlicePx >= height ? height - y : pdfPageBreak(lines, dpr, y + maxSlicePx) - y;
+    const c = new OffscreenCanvas(width, h);
     const ctx = c.getContext("2d");
-    ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, bmp.width, h); // JPEG は透明を持てないので白で埋める
-    ctx.drawImage(bmp, 0, y, bmp.width, h, 0, 0, bmp.width, h);
+    ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, width, h); // JPEG は透明を持てないので白で埋める
+    for (const p of images) {
+      if (p.y >= y + h || p.y + p.h <= y) continue;
+      ctx.drawImage(await open(p), 0, p.y - y);
+      if (p.y + p.h <= y + h) { p.bmp.close(); p.bmp = null; } // 使い終わった画像はすぐ片付ける
+    }
     const jpg = new Uint8Array(await (await c.convertToBlob({ type: "image/jpeg", quality: 0.92 })).arrayBuffer());
-    const inPage = (lines || []).filter((l) => { const mid = (l.top + l.h / 2) * dpr; return mid >= y && mid < y + h; });
-    pages.push({ jpg, w: bmp.width, h, text: pdfTextLayer(inPage, font, h * ptPerPx, y / dpr) });
+    const inPage = lines.filter((l) => { const mid = (l.top + l.h / 2) * dpr; return mid >= y && mid < y + h; });
+    pages.push({ jpg, w: width, h, text: pdfTextLayer(inPage, font, h * ptPerPx, y / dpr) });
+    y += h;
   }
-  bmp.close();
 
   const enc = new TextEncoder();
-  const parts = [];
+  const chunks = [];
   let length = 0;
   const offsets = [];
-  const push = (data) => { const b = typeof data === "string" ? enc.encode(data) : data; parts.push(b); length += b.length; };
+  const push = (data) => { const b = typeof data === "string" ? enc.encode(data) : data; chunks.push(b); length += b.length; };
   const obj = (n, body) => { offsets[n] = length; push(`${n} 0 obj\n`); body(); push("\nendobj\n"); };
   const stream = (dict, data) => { push(`<< ${dict} /Length ${data.length} >>\nstream\n`); push(data); push("\nendstream"); };
   const packed = async (data) => // 圧縮した中身
@@ -74,10 +82,18 @@ async function pngToPdfDataUrl(pngDataUrl, dpr, cssWidth, lines) {
 
   const out = new Uint8Array(length);
   let pos = 0;
-  for (const b of parts) { out.set(b, pos); pos += b.length; }
+  for (const b of chunks) { out.set(b, pos); pos += b.length; }
   let bin = "";
   for (let i = 0; i < out.length; i += 0x8000) bin += String.fromCharCode.apply(null, out.subarray(i, i + 0x8000));
   return "data:application/pdf;base64," + btoa(bin);
+}
+
+// ページの切れ目（画像の px）。文字の行の途中で切れないよう、limit から少し上までの間で、行と行のすき間を探す
+function pdfPageBreak(lines, dpr, limit) {
+  const near = lines.map((l) => [l.top * dpr, (l.top + l.h) * dpr]).filter(([t, b]) => b > limit - 400 * dpr && t < limit);
+  let y = limit;
+  for (let hit; (hit = near.find(([t, b]) => t < y && b > y)) && y > limit - 400 * dpr;) y = Math.floor(hit[0]);
+  return y > limit - 400 * dpr ? y : limit; // すき間が無ければ、そのまま切る
 }
 
 // 使った文字に番号を付ける。同じ文字でも幅が違えば別の番号にして、画像の文字と選ぶ範囲をぴったり合わせる

@@ -8,9 +8,10 @@ importScripts("folder.js", "pagetext.js", "pdf.js");
 
 const DEFAULTS = { buttonMode: "menu", saveMode: "downloads", format: "png", subfolder: true, clipboard: true, file: true };
 const DOWNLOADS_SUBFOLDER = "TabSnap"; // 初期の保存場所：ダウンロード › TabSnap
-const CAPTURE_INTERVAL_MS = 600; // captureVisibleTab は毎秒2回までの制限がある
-const MAX_CANVAS_SIDE = 32000;
+const CAPTURE_INTERVAL_MS = 520; // captureVisibleTab は毎秒2回までの制限がある
+const MAX_CANVAS_SIDE = 32000; // 1枚の画像の高さの上限。超えたら次の画像に分ける
 const MAX_CANVAS_AREA = 250_000_000;
+const FULL_TIME_LIMIT_MS = 240_000; // ページ全体の撮影にかける時間の上限。超えたら、そこまでを保存して △ で知らせる
 const INNER_OVERLAP = 12; // 枠をスクロールして撮るとき、1枚ずつ重ねる幅（px）
 const t = (key) => chrome.i18n.getMessage(key);
 
@@ -79,7 +80,7 @@ async function run(tab, mode, delayMs = 0, opts = {}) {
     const job = mode === "full" ? captureFull(tab, wantText)
       : mode === "area" ? captureArea(tab, wantText)
       : captureVisibleWithText(tab, wantText);
-    const { png, partial, cancelled, dpr, lines } = await withTimeout(job, mode === "area" ? 180000 : 120000);
+    const { parts, partial, cancelled, dpr, lines } = await withTimeout(job, mode === "area" ? 180000 : FULL_TIME_LIMIT_MS + 60000);
     if (cancelled) { badge(tab.id, "", "#555"); return; } // 範囲選択をやめた
     const siteName = await withTimeout(getSiteName(tab), 5000).catch(() => "page");
 
@@ -88,10 +89,15 @@ async function run(tab, mode, delayMs = 0, opts = {}) {
     if (s.file) {
       // 保存する形式：PNG／PDF／両方（設定で選ぶ）
       const formats = s.format === "pdf" ? ["pdf"] : s.format === "both" ? ["png", "pdf"] : ["png"];
-      for (const fmt of formats) {
+      const now = new Date();
+      // 保存するファイル。とても長いページの PNG は何枚かに分かれる（_1, _2 …）。PDF は1つにまとめる
+      const files = formats.flatMap((fmt) => fmt === "pdf"
+        ? [{ fmt, number: 0, data: () => partsToPdfDataUrl(parts, dpr || null, tab.width, lines) }]
+        : parts.map((part, i) => ({ fmt, number: parts.length > 1 ? i + 1 : 0, data: () => blobToDataUrl(part.blob) })));
+      for (const file of files) {
         jobs.push(withTimeout((async () => {
-          const dataUrl = fmt === "pdf" ? await pngToPdfDataUrl(png, dpr || null, tab.width, lines) : png;
-          const filename = (dir) => buildFilename(dir, siteName, mode, fmt);
+          const dataUrl = await file.data();
+          const filename = (dir) => buildFilename(dir, siteName, mode, file.fmt, now, file.number);
           if (s.saveMode === "folder") {
             // 選んだフォルダに直接保存。許可が切れていたらダウンロードフォルダに保存して△で知らせる
             const dir = await folderGet();
@@ -114,15 +120,17 @@ async function run(tab, mode, delayMs = 0, opts = {}) {
           }
           // subfolder がオフなら、Chrome のダウンロード先の直下に保存（ダウンロード先をデスクトップにしていればデスクトップに直接置かれる）
           await saveFile(dataUrl, filename(s.subfolder === false && s.saveMode === "downloads" ? "" : DOWNLOADS_SUBFOLDER));
-        })(), s.saveMode === "ask" ? 620000 : 60000));
+        })(), s.saveMode === "ask" ? 620000 : 120000));
       }
     }
-    if (s.clipboard) jobs.push(withTimeout(copyToClipboard(tab.id, png), 20000));
+    // クリップボードに入るのは1枚だけ。何枚かに分かれたときは1枚目を入れて △ で知らせる
+    const clipCut = s.clipboard && parts.length > 1;
+    if (s.clipboard) jobs.push(withTimeout(blobToDataUrl(parts[0].blob).then((png) => copyToClipboard(tab.id, png)), 30000));
     const results = await Promise.allSettled(jobs);
     const failed = results.filter((r) => r.status === "rejected");
     failed.forEach((r) => console.warn("TabSnap:", r.reason));
 
-    if (failed.length === 0 && !partial && !fellBack) badge(tab.id, "✓", "#2e7d32");
+    if (failed.length === 0 && !partial && !fellBack && !clipCut) badge(tab.id, "✓", "#2e7d32");
     else if (failed.length < results.length) badge(tab.id, "△", "#e69500"); // 片方だけ成功
     else badge(tab.id, "×", "#c62828");
   } catch (e) {
@@ -140,7 +148,14 @@ async function rateLimitedCapture(windowId) {
   const wait = CAPTURE_INTERVAL_MS - (Date.now() - lastCaptureAt);
   if (wait > 0) await sleep(wait);
   lastCaptureAt = Date.now();
-  return chrome.tabs.captureVisibleTab(windowId, { format: "png" });
+  try {
+    return await chrome.tabs.captureVisibleTab(windowId, { format: "png" });
+  } catch (e) {
+    if (!/MAX_CAPTURE/.test(String(e))) throw e; // 回数の制限に触れたときだけ、少し待って撮り直す
+    await sleep(1100);
+    lastCaptureAt = Date.now();
+    return chrome.tabs.captureVisibleTab(windowId, { format: "png" });
+  }
 }
 
 function captureVisible(tab) {
@@ -149,14 +164,13 @@ function captureVisible(tab) {
 
 // 表示範囲。PDF のときは、撮った直後に、見えている文字と位置も読み取る
 async function captureVisibleWithText(tab, wantText) {
-  const png = await captureVisible(tab);
-  if (!wantText) return { png, partial: false };
-  const view = await collectText(tab.id, null, true);
-  if (!view) return { png, partial: false };
-  const bmp = await createImageBitmap(dataUrlToBlob(png));
+  const parts = [{ blob: dataUrlToBlob(await captureVisible(tab)) }];
+  const view = wantText ? await collectText(tab.id, null, true) : null;
+  if (!view) return { parts, partial: false };
+  const bmp = await createImageBitmap(parts[0].blob);
   const dpr = bmp.width / view.viewW;
   bmp.close();
-  return { png, partial: false, dpr, lines: view.lines };
+  return { parts, partial: false, dpr, lines: view.lines };
 }
 
 // ページの文字を読み取る（pagetext.js）。失敗しても撮影は続ける（文字の選べない PDF になるだけ）
@@ -177,7 +191,7 @@ async function captureFull(tab, wantText) {
     [{ result: m }] = await chrome.scripting.executeScript({ target, func: pagePrepare });
   } catch (_) {
     // スクリプトを入れられないページ（PDFビューアなど）では、表示範囲だけ撮る
-    return { png: await captureVisible(tab), partial: true };
+    return { parts: [{ blob: dataUrlToBlob(await captureVisible(tab)) }], partial: true };
   }
 
   // ページ全体ではなく「ページの中の枠」だけがスクロールする画面（チャット・管理画面など）では、
@@ -186,13 +200,19 @@ async function captureFull(tab, wantText) {
   const inner = m.mode === "inner";
   const maxScroll = inner ? m.maxScroll : null;
 
-  let canvas, ctx, height, scale, lines;
+  const tall = tallImage();
+  const deadline = Date.now() + FULL_TIME_LIMIT_MS;
+  // 撮影中に画像が遅れて読み込まれてページが伸びたら、伸びた分も撮る。
+  // ただし、スクロールするたびに続きが出るページ（SNS など）で終わらなくならないよう、伸びる量には限りを付ける
+  const maxTotalH = Math.max(m.totalH * 2, m.totalH + m.viewH * 10);
+  let totalH = m.totalH, scale, lines, partial = false;
   try {
     let covered = 0; // ここまで撮り終えた（出力画像での y。画面の px）。文字を二重に拾わないために使う
     let y = 0;
     let lastY = -1;
     while (true) {
-      const [{ result: actualY }] = await chrome.scripting.executeScript({ target, func: pageScrollTo, args: [y] });
+      const [{ result: pos }] = await chrome.scripting.executeScript({ target, func: pageScrollTo, args: [y] });
+      const actualY = pos.y;
       if (actualY === lastY) break;
       await sleep(150); // スクロール後の描画を待つ
       // 2枚目以降：スクロールが落ち着いた後、撮る直前に固定要素を隠す
@@ -206,49 +226,84 @@ async function captureFull(tab, wantText) {
         covered = actualY + (inner ? m.rect.bottom : m.viewH);
       }
       const bmp = await createImageBitmap(dataUrlToBlob(url));
-      if (!canvas) {
-        scale = bmp.width / m.viewW;
-        const fullH = inner ? m.viewH + maxScroll : m.totalH;
-        height = Math.min(Math.ceil(fullH * scale), MAX_CANVAS_SIDE, Math.floor(MAX_CANVAS_AREA / bmp.width));
-        canvas = new OffscreenCanvas(bmp.width, height);
-        ctx = canvas.getContext("2d");
-        ctx.fillStyle = "#fff";
-        ctx.fillRect(0, 0, bmp.width, height);
-      }
-      let bottom;
+      scale = scale || bmp.width / m.viewW;
       if (!inner) {
-        const dy = Math.floor(actualY * scale);
-        ctx.drawImage(bmp, 0, dy); // 1枚ずつすぐ描いて解放し、メモリを抑える
-        bottom = dy + bmp.height;
+        totalH = Math.min(Math.max(totalH, pos.totalH), maxTotalH);
+        await tall.draw(bmp, 0, 0, bmp.width, bmp.height, 0, Math.floor(actualY * scale)); // 1枚ずつすぐ描いて解放し、メモリを抑える
       } else {
         const r = m.rect; // 枠の見えている範囲（画面座標）
         const sx = Math.floor(r.left * scale), sw = Math.ceil((r.right - r.left) * scale);
         const sy = Math.floor(r.top * scale), sh = Math.ceil((r.bottom - r.top) * scale);
         const off = Math.floor(actualY * scale);
-        if (lastY < 0) ctx.drawImage(bmp, 0, 0);                         // 1枚目は画面全体
+        if (lastY < 0) await tall.draw(bmp, 0, 0, bmp.width, bmp.height, 0, 0); // 1枚目は画面全体
         else {
           // 2枚目以降は枠の部分だけ。上端の数pxは枠の角の丸みや影が写るので使わず、前の1枚と重ねる
           const cut = Math.ceil(INNER_OVERLAP * scale);
-          ctx.drawImage(bmp, sx, sy + cut, sw, sh - cut, sx, sy + cut + off, sw, sh - cut);
+          await tall.draw(bmp, sx, sy + cut, sw, sh - cut, sx, sy + cut + off);
         }
-        bottom = sy + off + sh;
         if (actualY >= maxScroll) {
           // 最後：枠より下（入力欄など）を、つなぎ合わせた枠の下に置く
           const by = Math.floor(r.bottom * scale);
-          if (bmp.height > by) ctx.drawImage(bmp, 0, by, bmp.width, bmp.height - by, 0, by + off, bmp.width, bmp.height - by);
+          if (bmp.height > by) await tall.draw(bmp, 0, by, bmp.width, bmp.height - by, 0, by + off);
         }
       }
       bmp.close();
       lastY = actualY;
-      if (bottom >= height) break;                                      // 上限の高さに達した
-      if (inner ? actualY >= maxScroll : actualY + m.viewH >= m.totalH) break; // 最後まで撮った
+      if (!inner && actualY + m.viewH >= totalH && totalH < maxTotalH) {
+        // いちばん下に着いてから読み込まれて伸びることがあるので、少し待ってもう一度測る
+        await sleep(400);
+        const [{ result: again }] = await chrome.scripting.executeScript({ target, func: pageScrollTo, args: [actualY] });
+        totalH = Math.min(Math.max(totalH, again.totalH), maxTotalH);
+      }
+      const end = inner ? maxScroll : totalH - m.viewH;
+      if (actualY >= end) break; // 最後まで撮った
+      if (Date.now() > deadline) { partial = true; break; }
       y = actualY + (inner ? Math.max(1, m.rect.bottom - m.rect.top - 2 * INNER_OVERLAP) : m.viewH);
+      if (end > m.viewH * 8) badge(tab.id, Math.min(99, Math.round((y / (end + m.viewH)) * 100)) + "%", "#555", 0); // 長いページは進み具合を出す
     }
+    badge(tab.id, "…", "#555", 0);
     if (wantText) lines = (await collectText(tab.id, [], true))?.lines;
   } finally {
     await chrome.scripting.executeScript({ target, func: pageRestore }).catch(() => {});
   }
-  return { png: await blobToDataUrl(await canvas.convertToBlob({ type: "image/png" })), partial: false, dpr: scale, lines };
+  return { parts: await tall.finish(), partial, dpr: scale, lines };
+}
+
+// 高さに上限のない縦長の画像。上から順に描いていき、MAX_CANVAS_SIDE を超えた分は次の画像に分ける。
+// 描き終わった画像はすぐ PNG にして、メモリを空ける
+function tallImage() {
+  const parts = [];            // できあがった画像 { blob, y, w, h }
+  let open = [];               // 描いている途中の画像 { canvas, ctx, y }
+  let partH = 0, width = 0, bottom = 0;
+  const close = async (c, h) => {
+    let out = c.canvas;
+    if (h < partH) { // 最後の1枚は、使った高さに切りそろえる
+      out = new OffscreenCanvas(width, h);
+      out.getContext("2d").drawImage(c.canvas, 0, 0);
+    }
+    parts.push({ blob: await out.convertToBlob({ type: "image/png" }), y: c.y, w: width, h });
+  };
+  return {
+    async draw(bmp, sx, sy, sw, sh, dx, dy) {
+      if (!partH) { width = bmp.width; partH = Math.min(MAX_CANVAS_SIDE, Math.floor(MAX_CANVAS_AREA / width)); }
+      bottom = Math.max(bottom, dy + sh);
+      while ((parts.length + open.length) * partH < bottom) {
+        const canvas = new OffscreenCanvas(width, partH);
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#fff";
+        ctx.fillRect(0, 0, width, partH);
+        open.push({ canvas, ctx, y: (parts.length + open.length) * partH });
+      }
+      for (const c of open) if (dy < c.y + partH && dy + sh > c.y) c.ctx.drawImage(bmp, sx, sy, sw, sh, dx, dy - c.y, sw, sh);
+      // この先の描く場所が次の画像に移ったら、前の画像は完成
+      while (open.length > 1 && dy >= open[0].y + partH) await close(open.shift(), partH);
+    },
+    async finish() {
+      for (const c of open) await close(c, Math.min(partH, bottom - c.y));
+      open = [];
+      return parts;
+    }
+  };
 }
 
 // ページ全体を撮るとき、この1枚から文字を拾う範囲（画面座標）。dy を足すと出力画像での位置になる。
@@ -275,7 +330,7 @@ async function captureArea(tab, wantText) {
     });
   } catch (_) {
     // 選ぶ画面を出せないページ（PDFビューアなど）では、表示範囲を撮る
-    return { png: await captureVisible(tab), partial: true };
+    return { parts: [{ blob: dataUrlToBlob(await captureVisible(tab)) }], partial: true };
   }
   if (!rect) return { cancelled: true };
   const url = await captureVisible(tab);
@@ -288,7 +343,7 @@ async function captureArea(tab, wantText) {
   const canvas = new OffscreenCanvas(sw, sh);
   canvas.getContext("2d").drawImage(bmp, sx, sy, sw, sh, 0, 0, sw, sh);
   bmp.close();
-  return { png: await blobToDataUrl(await canvas.convertToBlob({ type: "image/png" })), partial: false, dpr: scale, lines: text?.lines };
+  return { parts: [{ blob: await canvas.convertToBlob({ type: "image/png" }) }], partial: false, dpr: scale, lines: text?.lines };
 }
 
 // ページの上に半透明の膜を出し、ドラッグで範囲を選んでもらう（Esc でやめる）
@@ -415,10 +470,11 @@ function pageScrollTo(y) {
   const s = window.__tabsnap;
   if (s && s.el) {
     s.el.scrollTop = y;
-    return Math.floor(s.el.scrollTop);
+    return { y: Math.floor(s.el.scrollTop) };
   }
   window.scrollTo(0, y);
-  return Math.floor(window.scrollY);
+  const root = document.scrollingElement || document.documentElement;
+  return { y: Math.floor(window.scrollY), totalH: Math.max(root.scrollHeight, document.body ? document.body.scrollHeight : 0) };
 }
 
 // 固定ヘッダーなどが何度も写らないようにする。fixed は非表示に、sticky は通常の配置（static）に戻す。
@@ -558,13 +614,13 @@ function cleanName(s) {
   return x;
 }
 
-function buildFilename(folder, siteName, mode, ext = "png") {
-  const d = new Date();
+// number：何枚かに分かれたときの番号（1枚だけなら 0）
+function buildFilename(folder, siteName, mode, ext = "png", d = new Date(), number = 0) {
   const p = (n) => String(n).padStart(2, "0");
   const stamp = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
   const dir = folder ? folder.split(/[\\/]+/).map(cleanName).filter((x) => x && x !== "..").join("/") : "";
   const suffix = mode === "full" ? "_" + t("fullSuffix") : mode === "area" ? "_" + t("areaSuffix") : "";
-  const name = `${cleanName(siteName) || "page"}_${stamp}${suffix}.${ext}`;
+  const name = `${cleanName(siteName) || "page"}_${stamp}${suffix}${number ? "_" + number : ""}.${ext}`;
   return dir ? `${dir}/${name}` : name;
 }
 
