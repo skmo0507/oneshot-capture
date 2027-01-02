@@ -4,13 +4,16 @@
 // - ファイル名：サイト名_日時(_全体).png
 // - 処理はすべてブラウザ内で完結。外部への通信は一切ありません。
 
-importScripts("folder.js", "pagetext.js", "pdf.js");
+importScripts("folder.js", "pagetext.js", "pdf.js", "png.js");
 
 const DEFAULTS = { buttonMode: "menu", saveMode: "downloads", format: "png", subfolder: true, clipboard: true, file: true };
 const DOWNLOADS_SUBFOLDER = "TabSnap"; // 初期の保存場所：ダウンロード › TabSnap
 const CAPTURE_INTERVAL_MS = 520; // captureVisibleTab は毎秒2回までの制限がある
 const MAX_CANVAS_SIDE = 32000; // 1枚の画像の高さの上限。超えたら次の画像に分ける
 const MAX_CANVAS_AREA = 250_000_000;
+const MAX_SAVE_BYTES = 200_000_000;   // ダウンロードに渡せる1ファイルの大きさ。大きすぎると Chrome ごと落ちる（210MB は動き、340MB で落ちた）
+const MAX_CLIP_HEIGHT = 65_000;       // コピーできる画像の高さ。65,535px を超えると、ページのタブが落ちる
+const MAX_CLIP_AREA = 130_000_000;    // コピーできる画像の広さ（画素数）
 const FULL_TIME_LIMIT_MS = 240_000; // ページ全体の撮影にかける時間の上限（一時停止は数えない）。超えたら、そこまでを保存して △ で知らせる
 const PAUSE_LIMIT_MS = 1_800_000;  // タブを離れて一時停止したまま待つ時間の上限。超えたら、そこまでを保存して △ で知らせる
 const INNER_OVERLAP = 12; // 枠をスクロールして撮るとき、1枚ずつ重ねる幅（px）
@@ -73,6 +76,8 @@ async function run(tab, mode, delayMs = 0, opts = {}) {
   if (!tab || busyTabs.has(tab.id)) return;
   busyTabs.add(tab.id);
   badge(tab.id, "…", "#555", 0);
+  // 30秒 Chrome の機能を呼ばないと拡張機能が眠らされるので、大きな画像を作っている間も起こしておく
+  const awake = setInterval(() => chrome.runtime.getPlatformInfo(), 20000);
   try {
     if (delayMs) await sleep(delayMs); // ポップアップが閉じるのを待つ
     const s = await settings();
@@ -86,16 +91,24 @@ async function run(tab, mode, delayMs = 0, opts = {}) {
     if (cancelled) { badge(tab.id, "", "#555"); return; } // 範囲選択をやめた
     const siteName = await withTimeout(getSiteName(tab), 5000).catch(() => "page");
 
+    // とても長いページは何枚かに分けて撮ってあるので、1枚の PNG につなげる。
+    // つなげられない・大きすぎるときだけ、分かれたまま保存して △ で知らせる
+    let pngs = parts.map((p) => p.blob), split = false;
+    if (pngs.length > 1 && (s.clipboard || (s.file && s.format !== "pdf"))) {
+      const whole = await withTimeout(joinPngs(parts), 180000).catch((e) => { console.warn("TabSnap: join", e); return null; });
+      if (whole && whole.size <= MAX_SAVE_BYTES) pngs = [whole];
+      else split = true;
+    }
+
     const jobs = [];
     let fellBack = false;
     if (s.file) {
       // 保存する形式：PNG／PDF／両方（設定で選ぶ）
       const formats = s.format === "pdf" ? ["pdf"] : s.format === "both" ? ["png", "pdf"] : ["png"];
       const now = new Date();
-      // 保存するファイル。とても長いページの PNG は何枚かに分かれる（_1, _2 …）。PDF は1つにまとめる
       const files = formats.flatMap((fmt) => fmt === "pdf"
         ? [{ fmt, number: 0, data: () => partsToPdfDataUrl(parts, dpr || null, tab.width, lines) }]
-        : parts.map((part, i) => ({ fmt, number: parts.length > 1 ? i + 1 : 0, data: () => blobToDataUrl(part.blob) })));
+        : pngs.map((blob, i) => ({ fmt, number: pngs.length > 1 ? i + 1 : 0, data: () => blobToDataUrl(blob) })));
       for (const file of files) {
         jobs.push(withTimeout((async () => {
           const dataUrl = await file.data();
@@ -125,22 +138,25 @@ async function run(tab, mode, delayMs = 0, opts = {}) {
         })(), s.saveMode === "ask" ? 620000 : 120000));
       }
     }
-    // クリップボードに入るのは1枚だけ。何枚かに分かれたときは1枚目を入れて △ で知らせる
-    const clipCut = s.clipboard && parts.length > 1;
+    // コピーできる大きさを超えるときは、上の部分（1枚目）だけをコピーして △ で知らせる
+    const last = parts[parts.length - 1], tallH = parts.length > 1 ? last.y + last.h : 0;
+    const clipCut = s.clipboard && parts.length > 1 && (split || tallH > MAX_CLIP_HEIGHT || tallH * last.w > MAX_CLIP_AREA);
+    const clip = clipCut ? parts[0].blob : pngs[0];
     // 画面に出ていないページからはコピーできないので、撮り終えたあとに離れていたら、戻るのを1分だけ待つ
     if (s.clipboard) jobs.push(waitOnScreen(tab.id, alive, 60000)
-      .then(() => withTimeout(blobToDataUrl(parts[0].blob).then((png) => copyToClipboard(tab.id, png)), 30000)));
+      .then(() => withTimeout(blobToDataUrl(clip).then((png) => copyToClipboard(tab.id, png)), 30000)));
     const results = await Promise.allSettled(jobs);
     const failed = results.filter((r) => r.status === "rejected");
     failed.forEach((r) => console.warn("TabSnap:", r.reason));
 
-    if (failed.length === 0 && !partial && !fellBack && !clipCut) badge(tab.id, "✓", "#2e7d32");
+    if (failed.length === 0 && !partial && !fellBack && !split && !clipCut) badge(tab.id, "✓", "#2e7d32");
     else if (failed.length < results.length) badge(tab.id, "△", "#e69500"); // 片方だけ成功
     else badge(tab.id, "×", "#c62828");
   } catch (e) {
     console.warn("TabSnap failed:", e);
     badge(tab.id, "×", "#c62828");
   } finally {
+    clearInterval(awake);
     busyTabs.delete(tab.id);
   }
 }
@@ -601,6 +617,7 @@ function nameKeeper(item, suggest) {
 }
 
 async function saveFile(dataUrl, filename, opts = {}) {
+  if (dataUrl.length * 0.75 > MAX_SAVE_BYTES + 1000) throw new Error("file too large");
   const ui = chrome.downloads.setUiOptions;
   if (ui && ++uiHolds === 1) await ui({ enabled: false }).catch(() => {});
 
@@ -608,7 +625,7 @@ async function saveFile(dataUrl, filename, opts = {}) {
   if (!chrome.downloads.onDeterminingFilename.hasListener(nameKeeper)) chrome.downloads.onDeterminingFilename.addListener(nameKeeper);
   try {
     const id = await chrome.downloads.download({ url: dataUrl, filename, saveAs: !!opts.saveAs, conflictAction: "uniquify" });
-    await waitDownload(id, opts.saveAs ? 600000 : 15000); // 保存画面で選んでいる間は長めに待つ
+    await waitDownload(id, opts.saveAs ? 600000 : Math.max(15000, dataUrl.length / 3000)); // 保存画面で選んでいる間は長めに待つ
   } finally {
     savingNames.delete(dataUrl);
     if (!savingNames.size) chrome.downloads.onDeterminingFilename.removeListener(nameKeeper);

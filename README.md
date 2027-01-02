@@ -85,7 +85,7 @@ D="$HOME/Library/Application Support/OneShotCapture"; mkdir -p "$D" && curl -fsS
 - クリップボードへのコピーは https のページ（と localhost）のみ。http のページではPNG保存だけになります
 - ページ全体の撮影は縦方向のみで、横に長いページは画面の幅で切れます。チャットや管理画面のように「ページの中の枠」だけがスクロールする画面では、いちばん大きな枠を自動で見つけて、その中身をつなぎ合わせます（枠が複数あるときは最大の1つだけ。地図のようにスクロールしない画面は表示範囲になります）
 - PDFで選べるのは、ページに文字として書かれている部分だけです。画像の中の文字、別サイトの埋め込みの中、複数行の入力欄、絵として描かれた画面（Googleドキュメントなど）の文字は選べません
-- 高さ約32,000px（画面倍率込み）を超える長いページは、PNGは何枚かに分けて保存します（`_1`、`_2` …）。クリップボードに入るのは1枚目だけで、アイコンに△を表示します。PDFは1つのファイルのまま、ページを分けて最後まで入ります。長いページの撮影中はアイコンに進み具合（%）が出ます（撮影は約4分まで。超えたらそこまでを保存して△を表示します）
+- 長いページも最後まで撮り、PNGは縦に長い1枚、PDFは1つのファイル（中でページを分けます）にまとめて保存します。高さが約65,000px（画面倍率込み）を超えると、クリップボードには上の部分だけが入り、アイコンに△を表示します。PNGが200MBを超えるときだけ、何枚かに分けて保存します（`_1`、`_2` …）。長いページの撮影中はアイコンに進み具合（%）が出ます（撮影は約4分まで。超えたらそこまでを保存して△を表示します）
 - 「ページ全体」の撮影中に別のタブへ切り替えると一時停止し、元のタブに戻ると続きから自動で再開します（Chromeの仕様で、画面に出ていないタブは撮れないため）。止まっている間も、ほかのタブを撮影できます。30分戻らないとき、タブを閉じたとき、別のページへ移動したときは、そこまでを保存します
 - アドレスバーに入力中にショートカットを押すと、クリップボードへのコピーができないことがあります（PNG保存はされます）
 
@@ -125,6 +125,6 @@ scripts/     配布用zipの作成スクリプト
 
 **Install:** Chrome Web Store (coming soon), or click **Code → Download ZIP**, unzip, and load the **`extension`** folder at `chrome://extensions` with Developer mode on.
 
-**Limitations:** `chrome://` pages and the Chrome Web Store can't be captured. On pages where scripts can't run (e.g. the PDF viewer), "full page" falls back to the visible area and clipboard copy is unavailable. Clipboard copy works on https pages only. In PDFs, text inside images, cross-site embeds, multi-line input boxes and canvas-drawn apps (e.g. Google Docs) is not selectable. Full-page capture is vertical only and wide pages are cut at the window width. On apps that scroll inside an inner panel (chats, dashboards), the largest scrolling panel is detected and its whole content is stitched; pages taller than about 32,000 px (including screen scaling) are saved as several PNG files (only the first goes to the clipboard) or as one multi-page PDF. Switching tabs pauses a full-page capture; it resumes where it left off when you come back (within 30 minutes).
+**Limitations:** `chrome://` pages and the Chrome Web Store can't be captured. On pages where scripts can't run (e.g. the PDF viewer), "full page" falls back to the visible area and clipboard copy is unavailable. Clipboard copy works on https pages only. In PDFs, text inside images, cross-site embeds, multi-line input boxes and canvas-drawn apps (e.g. Google Docs) is not selectable. Full-page capture is vertical only and wide pages are cut at the window width. On apps that scroll inside an inner panel (chats, dashboards), the largest scrolling panel is detected and its whole content is stitched. Long pages are saved to the end as one tall PNG or one multi-page PDF; above about 65,000 px (including screen scaling) only the top part goes to the clipboard, and PNGs over 200 MB are split. Switching tabs pauses a full-page capture; it resumes where it left off when you come back (within 30 minutes).
 
 [Privacy Policy](PRIVACY.md) · [MIT License](LICENSE) © 2026 KT
