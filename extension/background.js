@@ -11,11 +11,12 @@ const DOWNLOADS_SUBFOLDER = "TabSnap"; // 初期の保存場所：ダウンロ�
 const CAPTURE_INTERVAL_MS = 520; // captureVisibleTab は毎秒2回までの制限がある
 const MAX_CANVAS_SIDE = 32000; // 1枚の画像の高さの上限。超えたら次の画像に分ける
 const MAX_CANVAS_AREA = 250_000_000;
-const FULL_TIME_LIMIT_MS = 240_000; // ページ全体の撮影にかける時間の上限。超えたら、そこまでを保存して △ で知らせる
+const FULL_TIME_LIMIT_MS = 240_000; // ページ全体の撮影にかける時間の上限（一時停止は数えない）。超えたら、そこまでを保存して △ で知らせる
+const PAUSE_LIMIT_MS = 1_800_000;  // タブを離れて一時停止したまま待つ時間の上限。超えたら、そこまでを保存して △ で知らせる
 const INNER_OVERLAP = 12; // 枠をスクロールして撮るとき、1枚ずつ重ねる幅（px）
 const t = (key) => chrome.i18n.getMessage(key);
 
-let busy = false;
+const busyTabs = new Set(); // 撮影中のタブ。一時停止している間も、ほかのタブは撮れる
 
 // ---------- 初期化 ----------
 chrome.runtime.onInstalled.addListener(() => {
@@ -69,18 +70,19 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 
 // ---------- メイン ----------
 async function run(tab, mode, delayMs = 0, opts = {}) {
-  if (!tab || busy) return;
-  busy = true;
+  if (!tab || busyTabs.has(tab.id)) return;
+  busyTabs.add(tab.id);
   badge(tab.id, "…", "#555", 0);
   try {
     if (delayMs) await sleep(delayMs); // ポップアップが閉じるのを待つ
     const s = await settings();
-    // 固まったページなどで永久に待ち続けないよう、全体に制限時間を設ける
+    // 固まったページなどで永久に待ち続けないよう、しばらく進まなければやめる（タブを離れている間の一時停止は、止まったとみなさない）
+    const alive = { at: Date.now() };
     const wantText = s.file && (s.format === "pdf" || s.format === "both"); // 文字は PDF に入れるときだけ読む
-    const job = mode === "full" ? captureFull(tab, wantText)
-      : mode === "area" ? captureArea(tab, wantText)
-      : captureVisibleWithText(tab, wantText);
-    const { parts, partial, cancelled, dpr, lines } = await withTimeout(job, mode === "area" ? 180000 : FULL_TIME_LIMIT_MS + 60000);
+    const job = mode === "full" ? captureFull(tab, wantText, alive)
+      : mode === "area" ? captureArea(tab, wantText, alive)
+      : captureVisibleWithText(tab, wantText, alive);
+    const { parts, partial, cancelled, dpr, lines } = await withStallLimit(job, alive, mode === "area" ? 180000 : 60000);
     if (cancelled) { badge(tab.id, "", "#555"); return; } // 範囲選択をやめた
     const siteName = await withTimeout(getSiteName(tab), 5000).catch(() => "page");
 
@@ -125,7 +127,9 @@ async function run(tab, mode, delayMs = 0, opts = {}) {
     }
     // クリップボードに入るのは1枚だけ。何枚かに分かれたときは1枚目を入れて △ で知らせる
     const clipCut = s.clipboard && parts.length > 1;
-    if (s.clipboard) jobs.push(withTimeout(blobToDataUrl(parts[0].blob).then((png) => copyToClipboard(tab.id, png)), 30000));
+    // 画面に出ていないページからはコピーできないので、撮り終えたあとに離れていたら、戻るのを1分だけ待つ
+    if (s.clipboard) jobs.push(waitOnScreen(tab.id, alive, 60000)
+      .then(() => withTimeout(blobToDataUrl(parts[0].blob).then((png) => copyToClipboard(tab.id, png)), 30000)));
     const results = await Promise.allSettled(jobs);
     const failed = results.filter((r) => r.status === "rejected");
     failed.forEach((r) => console.warn("TabSnap:", r.reason));
@@ -137,34 +141,86 @@ async function run(tab, mode, delayMs = 0, opts = {}) {
     console.warn("TabSnap failed:", e);
     badge(tab.id, "×", "#c62828");
   } finally {
-    busy = false;
+    busyTabs.delete(tab.id);
   }
 }
 
 // ---------- 撮影 ----------
-// captureVisibleTab は毎秒2回までなので、前回から間隔を空けてから撮る
+// captureVisibleTab は毎秒2回までなので、前回から間隔を空けてから、順番に1枚ずつ撮る
 let lastCaptureAt = 0;
-async function rateLimitedCapture(windowId) {
-  const wait = CAPTURE_INTERVAL_MS - (Date.now() - lastCaptureAt);
-  if (wait > 0) await sleep(wait);
-  lastCaptureAt = Date.now();
+let captureQueue = Promise.resolve();
+function rateLimitedCapture(windowId) {
+  const shot = captureQueue.then(async () => {
+    for (let retry = true; ; retry = false) {
+      const wait = CAPTURE_INTERVAL_MS - (Date.now() - lastCaptureAt);
+      if (wait > 0) await sleep(wait);
+      lastCaptureAt = Date.now();
+      try {
+        return await chrome.tabs.captureVisibleTab(windowId, { format: "png" });
+      } catch (e) {
+        if (!retry || !/MAX_CAPTURE/.test(String(e))) throw e; // 回数の制限に触れたときだけ、少し待って撮り直す
+        await sleep(1100);
+      }
+    }
+  });
+  captureQueue = shot.catch(() => {});
+  return shot;
+}
+
+// タブの切り替えの回数。撮っている最中に切り替わったかを知るために数える
+let tabSwitches = 0;
+chrome.tabs.onActivated.addListener(() => { tabSwitches++; });
+
+// 撮るタブが画面に出ているか。ほかのタブ・最小化・ほかのウインドウで完全に隠れているときは false。タブが閉じられていたら例外
+async function isOnScreen(tabId) {
+  if (!(await chrome.tabs.get(tabId)).active) return false;
   try {
-    return await chrome.tabs.captureVisibleTab(windowId, { format: "png" });
-  } catch (e) {
-    if (!/MAX_CAPTURE/.test(String(e))) throw e; // 回数の制限に触れたときだけ、少し待って撮り直す
-    await sleep(1100);
-    lastCaptureAt = Date.now();
-    return chrome.tabs.captureVisibleTab(windowId, { format: "png" });
+    const [{ result }] = await chrome.scripting.executeScript({ target: { tabId }, func: () => document.visibilityState });
+    return result !== "hidden";
+  } catch (_) {
+    return true; // スクリプトを入れられないページ（PDFビューアなど）では、選ばれているタブなら出ているとみなす
   }
 }
 
-function captureVisible(tab) {
-  return rateLimitedCapture(tab.windowId);
+// 画面に出ていないタブは撮れないので、離れている間は一時停止して、戻ってくるのを待つ。
+// 返す値は待った時間（ms）。長く戻らなければ例外
+async function waitOnScreen(tabId, alive, limit = PAUSE_LIMIT_MS) {
+  const start = Date.now();
+  while (!(await isOnScreen(tabId))) {
+    if (Date.now() - start > limit) throw new Error("left the tab for too long");
+    alive.at = Date.now();
+    await sleep(700); // この確認を続けている間は、拡張機能も眠らない
+  }
+  alive.at = Date.now();
+  if (alive.at - start < 700) return 0;
+  await sleep(300); // 戻った直後の描き直しを待つ
+  return Date.now() - start;
+}
+
+// 1枚撮る。撮っている間に別のタブへ切り替わったら、別のタブが写ったかもしれないので捨てて null を返す
+async function shootTab(tabId) {
+  const before = tabSwitches;
+  const { windowId, active } = await chrome.tabs.get(tabId);
+  if (!active) return null;
+  const url = await rateLimitedCapture(windowId).catch((e) => e);
+  const after = await chrome.tabs.get(tabId);
+  if (!after.active || after.windowId !== windowId || tabSwitches !== before) return null;
+  if (typeof url !== "string") throw url;
+  return url;
+}
+
+// いま画面に出ている範囲を撮る
+async function captureVisible(tab, alive) {
+  while (true) {
+    await waitOnScreen(tab.id, alive);
+    const url = await shootTab(tab.id);
+    if (url) return url;
+  }
 }
 
 // 表示範囲。PDF のときは、撮った直後に、見えている文字と位置も読み取る
-async function captureVisibleWithText(tab, wantText) {
-  const parts = [{ blob: dataUrlToBlob(await captureVisible(tab)) }];
+async function captureVisibleWithText(tab, wantText, alive) {
+  const parts = [{ blob: dataUrlToBlob(await captureVisible(tab, alive)) }];
   const view = wantText ? await collectText(tab.id, null, true) : null;
   if (!view) return { parts, partial: false };
   const bmp = await createImageBitmap(parts[0].blob);
@@ -184,14 +240,14 @@ async function collectText(tabId, regions, finish) {
   }
 }
 
-async function captureFull(tab, wantText) {
+async function captureFull(tab, wantText, alive) {
   const target = { tabId: tab.id };
   let m;
   try {
     [{ result: m }] = await chrome.scripting.executeScript({ target, func: pagePrepare });
   } catch (_) {
     // スクリプトを入れられないページ（PDFビューアなど）では、表示範囲だけ撮る
-    return { parts: [{ blob: dataUrlToBlob(await captureVisible(tab)) }], partial: true };
+    return { parts: [{ blob: dataUrlToBlob(await captureVisible(tab, alive)) }], partial: true };
   }
 
   // ページ全体ではなく「ページの中の枠」だけがスクロールする画面（チャット・管理画面など）では、
@@ -201,31 +257,43 @@ async function captureFull(tab, wantText) {
   const maxScroll = inner ? m.maxScroll : null;
 
   const tall = tallImage();
-  const deadline = Date.now() + FULL_TIME_LIMIT_MS;
+  let deadline = Date.now() + FULL_TIME_LIMIT_MS;
   // 撮影中に画像が遅れて読み込まれてページが伸びたら、伸びた分も撮る。
   // ただし、スクロールするたびに続きが出るページ（SNS など）で終わらなくならないよう、伸びる量には限りを付ける
   const maxTotalH = Math.max(m.totalH * 2, m.totalH + m.viewH * 10);
-  let totalH = m.totalH, scale, lines, partial = false;
+  let totalH = m.totalH, shotW = 0, scale, lines, partial = false;
   try {
     let covered = 0; // ここまで撮り終えた（出力画像での y。画面の px）。文字を二重に拾わないために使う
     let y = 0;
     let lastY = -1;
     while (true) {
-      const [{ result: pos }] = await chrome.scripting.executeScript({ target, func: pageScrollTo, args: [y] });
+      // 1枚撮る。別のタブへ切り替えられたら、戻ってくるのを待って、同じ場所から撮り直す
+      let pos, url;
+      try {
+        do {
+          deadline += await waitOnScreen(tab.id, alive);
+          [{ result: pos }] = await chrome.scripting.executeScript({ target, func: pageScrollTo, args: [y] });
+          if (!pos || pos.y === lastY) break;
+          await sleep(150); // スクロール後の描画を待つ
+          // 2枚目以降：スクロールが落ち着いた後、撮る直前に固定要素を隠す
+          if (lastY >= 0) await chrome.scripting.executeScript({ target, func: pageHideFixed });
+          url = await shootTab(tab.id);
+        } while (!url);
+      } catch (e) {
+        if (lastY < 0) throw e;
+        console.warn("TabSnap: stopped", e); // タブが閉じられた・長く戻らなかったなど。そこまでを保存する
+        pos = null;
+      }
+      if (!pos) { partial = true; break; } // 別のページへ移動した場合もここに来る
       const actualY = pos.y;
       if (actualY === lastY) break;
-      await sleep(150); // スクロール後の描画を待つ
-      // 2枚目以降：スクロールが落ち着いた後、撮る直前に固定要素を隠す
-      if (lastY >= 0) await chrome.scripting.executeScript({ target, func: pageHideFixed });
-      // 撮影中に別のタブへ切り替えられたら、別のタブが混ざらないよう中止
-      const current = await chrome.tabs.get(tab.id);
-      if (!current.active) throw new Error("tab switched during capture");
-      const url = await rateLimitedCapture(tab.windowId);
       if (wantText) {
         await collectText(tab.id, textRegions(m, actualY, covered, lastY < 0), false);
         covered = actualY + (inner ? m.rect.bottom : m.viewH);
       }
       const bmp = await createImageBitmap(dataUrlToBlob(url));
+      if (shotW && bmp.width !== shotW) { partial = true; break; } // 途中でウインドウの幅が変わると、つながらない
+      shotW = bmp.width;
       scale = scale || bmp.width / m.viewW;
       if (!inner) {
         totalH = Math.min(Math.max(totalH, pos.totalH), maxTotalH);
@@ -252,8 +320,8 @@ async function captureFull(tab, wantText) {
       if (!inner && actualY + m.viewH >= totalH && totalH < maxTotalH) {
         // いちばん下に着いてから読み込まれて伸びることがあるので、少し待ってもう一度測る
         await sleep(400);
-        const [{ result: again }] = await chrome.scripting.executeScript({ target, func: pageScrollTo, args: [actualY] });
-        totalH = Math.min(Math.max(totalH, again.totalH), maxTotalH);
+        const again = await chrome.scripting.executeScript({ target, func: pageScrollTo, args: [actualY] }).catch(() => null);
+        totalH = Math.min(Math.max(totalH, again?.[0].result?.totalH || 0), maxTotalH);
       }
       const end = inner ? maxScroll : totalH - m.viewH;
       if (actualY >= end) break; // 最後まで撮った
@@ -322,7 +390,7 @@ function textRegions(m, scrollY, covered, first) {
 }
 
 // 範囲を選んで撮る：ページの上でドラッグしてもらい、その部分だけを切り出す
-async function captureArea(tab, wantText) {
+async function captureArea(tab, wantText, alive) {
   let rect;
   try {
     [{ result: rect }] = await chrome.scripting.executeScript({
@@ -330,10 +398,10 @@ async function captureArea(tab, wantText) {
     });
   } catch (_) {
     // 選ぶ画面を出せないページ（PDFビューアなど）では、表示範囲を撮る
-    return { parts: [{ blob: dataUrlToBlob(await captureVisible(tab)) }], partial: true };
+    return { parts: [{ blob: dataUrlToBlob(await captureVisible(tab, alive)) }], partial: true };
   }
   if (!rect) return { cancelled: true };
-  const url = await captureVisible(tab);
+  const url = await captureVisible(tab, alive);
   const text = wantText
     ? await collectText(tab.id, [{ l: rect.x, r: rect.x + rect.w, t: rect.y, b: rect.y + rect.h, dx: -rect.x, dy: -rect.y }], true) : null;
   const bmp = await createImageBitmap(dataUrlToBlob(url));
@@ -468,7 +536,8 @@ function pagePrepare() {
 
 function pageScrollTo(y) {
   const s = window.__tabsnap;
-  if (s && s.el) {
+  if (!s) return null; // 撮影中に別のページへ移動した
+  if (s.el) {
     s.el.scrollTop = y;
     return { y: Math.floor(s.el.scrollTop) };
   }
@@ -632,6 +701,17 @@ function withTimeout(promise, ms) {
   return Promise.race([
     promise.finally(() => clearTimeout(timer)),
     new Promise((_, reject) => { timer = setTimeout(() => reject(new Error("timeout")), ms); })
+  ]);
+}
+
+// しばらく進んでいなければ（alive.at が古ければ）やめる
+function withStallLimit(promise, alive, ms) {
+  let timer;
+  return Promise.race([
+    promise.finally(() => clearInterval(timer)),
+    new Promise((_, reject) => {
+      timer = setInterval(() => { if (Date.now() - alive.at > ms) { clearInterval(timer); reject(new Error("timeout")); } }, 2000);
+    })
   ]);
 }
 
