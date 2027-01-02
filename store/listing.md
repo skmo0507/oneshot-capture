@@ -17,7 +17,7 @@
 | 公式URL / ホームページ | https://skmo0507.github.io/oneshot-capture/ |
 | サポートURL | https://github.com/skmo0507/oneshot-capture/issues |
 | プライバシーポリシーURL | https://skmo0507.github.io/oneshot-capture/privacy.html |
-| 公開範囲 | 限定公開（Unlisted）。運営者の決定（2026-12-13）。広く公開するときに「公開」へ変える |
+| 公開範囲 | 一般公開（Public）。運営者の決定（2027-01-02） |
 | 料金 | 無料 |
 | 成人向けコンテンツ | なし |
 

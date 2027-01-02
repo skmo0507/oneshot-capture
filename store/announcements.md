@@ -1,8 +1,8 @@
 # 告知文
 
-`{STORE_URL}` はChromeウェブストアの公開後のURLに置き換えてください。
-公開前（GitHub版のみ）の告知なら `{STORE_URL}` の行を消して、GitHubのURLだけで出せます。
+そのまま貼って使えます。
 
+- ストア：https://chromewebstore.google.com/detail/lejgoijdapembnghlphpmifelcldfala
 - 紹介ページ：https://skmo0507.github.io/oneshot-capture/
 - GitHub：https://github.com/skmo0507/oneshot-capture
 
@@ -26,7 +26,7 @@
 
 自分が毎日使いたくて作ったので、ぜひ使ってみてください🙏
 ▼インストール
-{STORE_URL}
+https://chromewebstore.google.com/detail/lejgoijdapembnghlphpmifelcldfala
 
 ▼紹介ページ
 https://skmo0507.github.io/oneshot-capture/
@@ -45,7 +45,7 @@ https://skmo0507.github.io/oneshot-capture/
 広告なし・画像の外部送信なし。
 
 ▼インストールはこちら
-{STORE_URL}
+https://chromewebstore.google.com/detail/lejgoijdapembnghlphpmifelcldfala
 ```
 
 ## Instagram（キャプション）
@@ -80,7 +80,7 @@ Chromeのスクショを1アクションにする拡張機能「タブスナッ�
 ・ファイル名は自動で「サイト名_日時」
 ・確認画面なし／広告なし／完全ローカル／無料
 
-{STORE_URL}
+https://chromewebstore.google.com/detail/lejgoijdapembnghlphpmifelcldfala
 ```
 
 ## English (X / Threads / Reddit etc.)
@@ -93,6 +93,6 @@ I built OneShot Capture — a free Chrome extension that screenshots the current
 • Auto file names: SiteName_date-time.png
 • No editor, no dialogs, no ads, 100% local, open source
 
-{STORE_URL}
+https://chromewebstore.google.com/detail/lejgoijdapembnghlphpmifelcldfala
 https://github.com/skmo0507/oneshot-capture
 ```

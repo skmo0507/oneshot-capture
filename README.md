@@ -9,7 +9,7 @@ Chromeの今のタブを、1アクションでスクリーンショット。<br>
 </p>
 
 <p align="center">
-<a href="#インストール">インストール</a> ・ <a href="#english">English</a> ・ <a href="PRIVACY.md">プライバシーポリシー</a>
+<a href="https://chromewebstore.google.com/detail/lejgoijdapembnghlphpmifelcldfala"><b>Chromeに追加</b></a> ・ <a href="#インストール">インストール</a> ・ <a href="#english">English</a> ・ <a href="PRIVACY.md">プライバシーポリシー</a>
 </p>
 
 ---
@@ -37,7 +37,9 @@ Chromeの今のタブを、1アクションでスクリーンショット。<br>
 ## インストール
 
 ### Chrome ウェブストア（おすすめ）
-近日公開予定です。
+**[タブスナップを Chrome に追加する](https://chromewebstore.google.com/detail/lejgoijdapembnghlphpmifelcldfala)**
+
+更新は自動で届きます。新しい機能は、ストアの審査が終わってから入ります（それまでは下の手動インストールのほうが新しいことがあります）。
 
 ### 手動インストール（開発者モード）
 1. このページ上部の緑の **Code** ボタン →「Download ZIP」でダウンロードして解凍
@@ -123,7 +125,7 @@ scripts/     配布用zipの作成スクリプト
 - No editor, no confirmation dialogs — a small badge (✓ / △ / ×) shows the result
 - The toolbar button can be set to show a menu, or to capture instantly
 
-**Install:** Chrome Web Store (coming soon), or click **Code → Download ZIP**, unzip, and load the **`extension`** folder at `chrome://extensions` with Developer mode on.
+**Install:** [Add to Chrome from the Chrome Web Store](https://chromewebstore.google.com/detail/lejgoijdapembnghlphpmifelcldfala) (updates arrive automatically, once each version passes the store review). To install the latest version manually, click **Code → Download ZIP**, unzip, and load the **`extension`** folder at `chrome://extensions` with Developer mode on.
 
 **Limitations:** `chrome://` pages and the Chrome Web Store can't be captured. On pages where scripts can't run (e.g. the PDF viewer), "full page" falls back to the visible area and clipboard copy is unavailable. Clipboard copy works on https pages only. In PDFs, text inside images, cross-site embeds, multi-line input boxes and canvas-drawn apps (e.g. Google Docs) is not selectable. Full-page capture is vertical only and wide pages are cut at the window width. On apps that scroll inside an inner panel (chats, dashboards), the largest scrolling panel is detected and its whole content is stitched. Long pages are saved to the end as one tall PNG or one multi-page PDF; above about 65,000 px (including screen scaling) only the top part goes to the clipboard, and PNGs over 200 MB are split. Switching tabs pauses a full-page capture; it resumes where it left off when you come back (within 30 minutes).
 
